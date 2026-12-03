@@ -9,6 +9,8 @@ stabilizes.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
 The first release. utilifex is a toolkit of fifty shell and Python
 scripts for the jobs a Linux or macOS machine needs done, in thirteen
 categories, each script written to one set of conventions, tested, and
@@ -243,4 +245,5 @@ so on the first line of its `--help` and once on every run, and
   `--unflatten` keeps the last of a repeated key inside a value instead of
   refusing it.
 
-[Unreleased]: https://github.com/avitai/utilifex/commits/main
+[Unreleased]: https://github.com/avitai/utilifex/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/avitai/utilifex/releases/tag/v0.1.0
