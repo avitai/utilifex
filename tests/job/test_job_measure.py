@@ -12,6 +12,7 @@ from .support import (
     Bench,
     cgroup_node,
     linux_only,
+    refusal_lines,
     scopes,
     systemctl,
     wait_until,
@@ -38,7 +39,7 @@ def test_a_measurement_is_refused_while_heavy_work_runs(bench: Bench) -> None:
     # It returned while the heavy job still ran, so its wait was the one it was given.
     assert not bench.has("end heavy")
     assert refused.returncode == 75
-    lines = refused.stderr.splitlines()
+    lines = refusal_lines(refused.stderr)
     assert lines[0].startswith(
         "utilifex-job: not quiet: the machine lock was still held after 1 s of waiting,"
         " by running work, 1 job of this tool:"
@@ -62,7 +63,7 @@ def test_a_measurement_refused_behind_one_waiting_ahead_names_it(bench: Bench) -
     bench.release("first")
     assert (heavy.wait(), ahead.wait()) == (0, 0)
     assert refused.returncode == 75
-    first_line = refused.stderr.splitlines()[0]
+    first_line = refusal_lines(refused.stderr)[0]
     assert first_line.startswith(
         "utilifex-job: not quiet: the intent lock was held for the whole 1 s"
     )
@@ -88,7 +89,7 @@ def test_a_measurement_refused_behind_work_queued_after_a_running_one_says_so(
     bench.release("queued")
     assert (running.wait(), queued.wait()) == (0, 0)
     assert refused.returncode == 75
-    first_line = refused.stderr.splitlines()[0]
+    first_line = refusal_lines(refused.stderr)[0]
     assert "the intent lock was held for the whole 1 s" in first_line
     assert "by heavy work queued behind the running measurement window" in first_line
     assert "utilifex-job:   queued: run, 256M declared, shared hold for " in refused.stderr
@@ -105,7 +106,7 @@ def test_a_measurement_refused_while_no_job_of_the_tool_holds_the_lock_says_so(
         refused = bench.run("measure", "--wait", "1", "t18n", "--", "true")
 
     assert refused.returncode == 75
-    first_line = refused.stderr.splitlines()[0]
+    first_line = refusal_lines(refused.stderr)[0]
     assert "the machine lock was still held after 1 s of waiting" in first_line
     assert (
         "no job of this tool held it when the wait ran out: it passed between short jobs"
