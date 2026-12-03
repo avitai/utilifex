@@ -27,6 +27,8 @@ from utilifex import __version__
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "monitoring" / "alertmanager-silence.py"
+# The path Alertmanager's v2 API lists and creates silences at.
+SILENCES = "/api/v2/silences"
 
 
 @dataclass
@@ -47,6 +49,10 @@ def _empty_responses() -> dict[str, tuple[int, bytes]]:
     return {}
 
 
+def _empty_redirects() -> dict[str, str]:
+    return {}
+
+
 @dataclass
 class FakeAlertmanager:
     """What the server answers per method, and what it was asked."""
@@ -54,10 +60,9 @@ class FakeAlertmanager:
     url: str
     responses: dict[str, tuple[int, bytes]] = field(default_factory=_empty_responses)
     requests: list[Recorded] = field(default_factory=_empty_requests)
-    # When set, a request whose path starts with redirect_prefix is answered 302 Found with
-    # Location: redirect_to + the rest of the path.
-    redirect_to: str | None = None
-    redirect_prefix: str = ""
+    # A request for a path named here is answered 302 Found with the Location the test gives:
+    # the header holds a value of the test's, never one the request sent.
+    redirects: dict[str, str] = field(default_factory=_empty_redirects)
 
 
 @pytest.fixture
@@ -83,10 +88,10 @@ def _serve() -> Iterator[FakeAlertmanager]:
             fake.requests.append(
                 Recorded(self.command, self.path, body, self.headers.get("Authorization"))
             )
-            if fake.redirect_to is not None and self.path.startswith(fake.redirect_prefix):
+            location = fake.redirects.get(self.path)
+            if location is not None:
                 self.send_response(302)
-                rest = self.path[len(fake.redirect_prefix) :]
-                self.send_header("Location", fake.redirect_to + rest)
+                self.send_header("Location", location)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -444,7 +449,7 @@ def test_a_bad_log_level_before_the_subcommand_exits_2(alertmanager: FakeAlertma
 def test_basic_credentials_never_follow_a_redirect_to_another_origin(
     tmp_path: Path, alertmanager: FakeAlertmanager, elsewhere: FakeAlertmanager
 ) -> None:
-    alertmanager.redirect_to = elsewhere.url
+    alertmanager.redirects[SILENCES] = elsewhere.url + SILENCES
     elsewhere.responses["GET"] = (200, b"[]")
     rc, err, _ = _run(tmp_path, "list", "--url", alertmanager.url, "--user", "ops:secret")
     assert rc == 0, err
@@ -457,8 +462,7 @@ def test_basic_credentials_follow_a_redirect_within_the_same_origin(
     tmp_path: Path, alertmanager: FakeAlertmanager
 ) -> None:
     # Control: the same origin keeps them, as the redirect would be useless without them.
-    alertmanager.redirect_to = alertmanager.url
-    alertmanager.redirect_prefix = "/old"
+    alertmanager.redirects["/old" + SILENCES] = alertmanager.url + SILENCES
     alertmanager.responses["GET"] = (200, b"[]")
     rc, err, _ = _run(tmp_path, "list", "--url", alertmanager.url + "/old", "--user", "ops:secret")
     assert rc == 0, err
@@ -474,9 +478,11 @@ def test_a_post_that_is_redirected_is_not_followed_as_a_get_and_exits_2(
 ) -> None:
     # urllib turns a POST answered 301, 302 or 303 into a GET without its body: the silence
     # would not be created, and a 200 from the new location read as if it had been.
-    alertmanager.redirect_to = elsewhere.url
+    alertmanager.redirects[SILENCES] = elsewhere.url + SILENCES
     elsewhere.responses["GET"] = (200, b'{"silenceID": "not-created"}')
     rc, _, payload = _run(tmp_path, *_add(alertmanager.url, "--apply"))
     assert rc == 2
+    # The POST reached the path answered with the redirect, so the refusal is the redirect's.
+    assert [(r.method, r.path) for r in alertmanager.requests] == [("POST", SILENCES)]
     assert payload["status"] == "failure"
     assert elsewhere.requests == []

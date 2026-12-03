@@ -32,7 +32,7 @@ import hashlib
 import json
 import threading
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -83,7 +83,8 @@ class FakeRegistry:
     vanished: list[str] = field(default_factory=_empty_strs)
     tag_list_status: HTTPStatus = HTTPStatus.OK
     # Answer a blob GET, or a DELETE, with 307 to this URL prefix, as registries do to send
-    # blob and manifest requests to a storage host.
+    # blob and manifest requests to a storage host. The Location names the blob or manifest by
+    # the digest this server holds, never by text the request sent.
     redirect_blobs_to: str | None = None
     redirect_delete_to: str | None = None
     # Each request's (method, path, Authorization header or None), at this server.
@@ -130,6 +131,15 @@ class FakeRegistry:
         return _digest(body)
 
 
+def _held(names: Iterable[str], requested: str) -> str | None:
+    """The one of `names` equal to `requested`, or None.
+
+    A header the fake sends names what the fake holds, never text the request sent, so no
+    request can put a line break into a response header.
+    """
+    return next((name for name in names if name == requested), None)
+
+
 class _Handler(BaseHTTPRequestHandler):
     registry: FakeRegistry
 
@@ -144,8 +154,10 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _tags(self, repo: str, query: dict[str, list[str]]) -> None:
-        if repo not in self.registry.tags:
+    def _tags(self, requested: str, query: dict[str, list[str]]) -> None:
+        # The repository's name as this server holds it: the Link header below carries it.
+        repo = _held(self.registry.tags, requested)
+        if repo is None:
             self._send(HTTPStatus.NOT_FOUND, b'{"errors":[{"code":"NAME_UNKNOWN"}]}')
             return
         if self.registry.tag_list_status != HTTPStatus.OK:
@@ -183,6 +195,14 @@ class _Handler(BaseHTTPRequestHandler):
             headers["Docker-Content-Digest"] = digest
         self._send(HTTPStatus.OK, body, headers)
 
+    def _redirect(self, prefix: str, held: Iterable[str], requested: str) -> None:
+        """Answer 307 to the digest of `held` the request names, under `prefix`; else 404."""
+        digest = _held(held, urllib.parse.unquote(requested))
+        if digest is None:
+            self._send(HTTPStatus.NOT_FOUND, b"")
+            return
+        self._send(HTTPStatus.TEMPORARY_REDIRECT, b"", {"Location": f"{prefix}/storage/{digest}"})
+
     def _record(self) -> None:
         self.registry.seen.append((self.command, self.path, self.headers.get("Authorization")))
 
@@ -202,8 +222,7 @@ class _Handler(BaseHTTPRequestHandler):
             repo = urllib.parse.unquote("/".join(parts[2:at]))
             self._manifest(repo, urllib.parse.unquote(parts[at + 1]))
         elif "blobs" in parts and self.registry.redirect_blobs_to:
-            target = f"{self.registry.redirect_blobs_to}/storage/{parts[-1]}"
-            self._send(HTTPStatus.TEMPORARY_REDIRECT, b"", {"Location": target})
+            self._redirect(self.registry.redirect_blobs_to, self.registry.blobs, parts[-1])
         elif "blobs" in parts or parts[1] == "storage":
             self._send(HTTPStatus.OK, self.registry.blobs[urllib.parse.unquote(parts[-1])])
         else:
@@ -212,8 +231,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's name
         self._record()
         if self.registry.redirect_delete_to:
-            location = f"{self.registry.redirect_delete_to}{self.path}"
-            self._send(HTTPStatus.TEMPORARY_REDIRECT, b"", {"Location": location})
+            reference = urllib.parse.urlsplit(self.path).path.split("/")[-1]
+            self._redirect(self.registry.redirect_delete_to, self.registry.manifests, reference)
             return
         reference = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path.split("/")[-1])
         if self.registry.delete_status == HTTPStatus.ACCEPTED:
