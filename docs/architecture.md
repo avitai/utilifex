@@ -83,7 +83,7 @@ A script run with `--json-report=PATH` writes this shape to `PATH`:
   "schema_version": 1,
   "name": "ultra_copy",
   "category": "file-transfer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "started_at": "2026-04-27T10:30:00Z",
   "ended_at": "2026-04-27T10:35:01Z",
   "duration_seconds": 301,
