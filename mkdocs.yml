@@ -1,0 +1,108 @@
+site_name: utilifex
+site_description: Tested shell and Python scripts for administration and development, each with a guide.
+site_author: Mahdi Shafiei
+site_url: https://utilifex.readthedocs.io
+repo_url: https://github.com/avitai/utilifex
+repo_name: avitai/utilifex
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  features:
+    - content.action.edit
+    - content.action.view
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.tooltips
+    - navigation.indexes
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - search.highlight
+    - search.suggest
+    - search.share
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/avitai/utilifex
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+
+plugins:
+  - search
+  - tags
+
+nav:
+  - Home: index.md
+  - Style guide: style.md
+  - Architecture: architecture.md
+  - Threat model: threat-model.md
+  - Contributing: development/contributing.md
+  - Maintainers: maintainers.md
+  - Dependencies: dependencies.md
+  - Per-category indices:
+      - per-category/automation.md
+      - per-category/backup.md
+      - per-category/database.md
+      - per-category/development.md
+      - per-category/docker.md
+      - per-category/file-transfer.md
+      - per-category/git.md
+      - per-category/monitoring.md
+      - per-category/networking.md
+      - per-category/performance.md
+      - per-category/security.md
+      - per-category/system.md
+      - per-category/text-processing.md
+  - Cross-cutting recipes:
+      - recipes/harden-debian-vm.md
+      - recipes/single-host-observability-stack.md
+      - recipes/postgres-region-migration.md
+      - recipes/self-host-gitea-with-ci-runners.md
+      - recipes/disaster-recovery-drill.md
+  - Architecture decisions:
+      - adr/0001-python-package-layout.md
