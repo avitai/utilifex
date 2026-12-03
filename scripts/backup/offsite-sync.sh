@@ -304,8 +304,8 @@ check_rclone_supports_max_delete_size() {
 # check_environment_override REMOTE: refuse when the environment sets any option of REMOTE. rclone
 # docs, "Config file": the variable is "RCLONE_CONFIG_ + name of remote + _ + name of config file
 # option" made "all uppercase", and "Precedence": remote-specific environment variables are read
-# before the config file, so they override what `rclone listremotes --long` reports (measured with
-# rclone 1.60.1: RCLONE_CONFIG_CR_TYPE=local left it reading "cr: crypt"). The names are read from
+# before the config file, so they override what `rclone listremotes --long` reports (with rclone
+# 1.60.1, RCLONE_CONFIG_CR_TYPE=local leaves it reading "cr: crypt"). The names are read from
 # `env`, as rclone gets them: bash does not list a name such as RCLONE_CONFIG_MY-R_TYPE (`compgen
 # -e`), yet passes it on. A value holding a newline can only add a line, so it can make this refuse,
 # never miss a name.
@@ -336,7 +336,7 @@ check_crypt_destination() {
   [[ -n $remote ]] ||
     fail "destination $DST is an on-the-fly backend whose encryption cannot be checked (pass --allow-unencrypted)"
   # rclone docs, "Connection strings": remote,parameter=value:path "can apply to modify existing
-  # remotes", type included (measured with rclone 1.60.1: cr,type=local:DIR wrote plain text), so
+  # remotes", type included (with rclone 1.60.1, cr,type=local:DIR writes plain text), so
   # the configured type of the name before "," proves nothing.
   [[ $remote != *,* ]] ||
     fail "destination $DST is a connection string, whose options override the remote's configuration, so its encryption cannot be checked (pass --allow-unencrypted)"

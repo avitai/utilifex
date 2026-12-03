@@ -4,7 +4,7 @@
 # renderers first on PATH.
 #
 # What the stand-ins imitate:
-# - perf record as an unprivileged user with kernel.perf_event_paranoid at 4 (probed, perf
+# - perf record as an unprivileged user with kernel.perf_event_paranoid at 4 (perf
 #   6.8.12): prints "Access to performance monitoring and observability operations is
 #   limited.", leaves an empty output file and exits 255.
 # - perf record with a command (tools/perf/builtin-record.c, v6.8, __cmd_record): "else if
@@ -103,7 +103,6 @@ use_stubs() {
   [ "$status" -eq 2 ]
 }
 
-# Control: the old script printed the same invocation.
 @test "flamegraph-from-perf: dry-run with --pid lists perf invocation" {
   run "$SCRIPT" --pid 1234 --duration 5 --output "$TEST_TMPDIR/p.svg" \
     --dry-run --json-report="$TEST_TMPDIR/r.json" --log-level INFO
@@ -113,8 +112,8 @@ use_stubs() {
   [[ "$(cat "$TEST_TMPDIR/r.json")" == *'"status": "dry-run"'* ]]
 }
 
-# Control: the old script passed this too. It guards the success path of the rewrite,
-# including the mode of the SVG, which is now written through a temporary file.
+# Control: it guards the success path, including the mode of the SVG, which is written
+# through a temporary file.
 @test "flamegraph-from-perf: a successful run renders the SVG and reports its size" {
   stub_perf
   stub_inferno
@@ -208,7 +207,6 @@ use_stubs() {
   [ ! -e "$PERF_CALLS" ]
 }
 
-# Control: the old script removed its data file too (from its log directory).
 @test "flamegraph-from-perf: the perf data is removed after the run" {
   stub_perf
   stub_inferno
@@ -221,7 +219,7 @@ use_stubs() {
 }
 
 @test "flamegraph: an --output of -- is a file name, and the command after -- keeps its flags" {
-  # The script split its arguments at the first `--` itself, the value of --output included.
+  # A split at the first `--` made by the script itself would take the value of --output.
   run "$SCRIPT" --output -- --freq 99 -- sort -n -h
   [[ "$output" != *"Usage:"* ]]
   [[ "$output" != *"unknown argument"* ]]

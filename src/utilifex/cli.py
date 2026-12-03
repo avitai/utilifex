@@ -400,7 +400,7 @@ def get_context(ctx: typer.Context) -> CliContext:
     return obj
 
 
-# Imported here, after the definitions above, as it was before: report.py needs none of them.
+# Imported here, after the definitions above: report.py needs none of them.
 from utilifex.report import Report, Status, active_report  # noqa: E402 - imported after them
 
 

@@ -258,7 +258,7 @@ def test_mysql_before_8_0_22_falls_back_to_show_slave_status(tmp_path: Path) -> 
 
 
 def test_a_timeout_too_large_to_wait_for_is_a_usage_error(tmp_path: Path) -> None:
-    # 2^63 reached subprocess's wait and raised OverflowError, a traceback with exit 1.
+    # 2^63 overflows subprocess's wait (OverflowError): it must be refused as a usage error.
     result = run_script(
         SCRIPT_PATH, "--kind", "postgres", "--timeout-sec", str(2**63), cwd=tmp_path
     )

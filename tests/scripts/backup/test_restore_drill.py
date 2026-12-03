@@ -82,8 +82,8 @@ _AWKWARD_NAMES = [
 
 
 def test_write_manifest_roundtrips_every_file_name(tmp_path: Path) -> None:
-    """The reviewer's case: a name holding a newline was written as two lines, which the next
-    read refused, so every later run exited 2."""
+    """A name holding a newline is one entry: written as two lines, the next read would refuse
+    it, and every later run would exit 2."""
     mod = _load_script_module()
     p = tmp_path / "m.txt"
     payload = {name: f"{i:064x}" for i, name in enumerate(_AWKWARD_NAMES)}
@@ -95,7 +95,7 @@ def test_load_manifest_reads_sha256sum_escaped_lines(tmp_path: Path) -> None:
     """GNU coreutils 9.4 manual, "Untagged output format": "if FILE contains a backslash,
     newline, or carriage return, the line is started with a backslash, and each problematic
     character in the file name is escaped with a backslash". These lines are what sha256sum 9.4
-    printed for such names."""
+    prints for such names."""
     mod = _load_script_module()
     p = tmp_path / "m.txt"
     digest = hashlib.sha256(b"x").hexdigest()
@@ -110,8 +110,8 @@ def test_load_manifest_reads_sha256sum_escaped_lines(tmp_path: Path) -> None:
 
 
 def test_load_manifest_reads_a_backslash_in_an_unescaped_line_as_itself(tmp_path: Path) -> None:
-    """A line not started with a backslash is read as written, as sha256sum reads it: manifests
-    written before names were escaped read as they did."""
+    """A line not started with a backslash is read as written, as sha256sum reads it: a manifest
+    written without escapes reads unchanged."""
     mod = _load_script_module()
     p = tmp_path / "m.txt"
     p.write_text(f"{'a' * 64}  data/a\\nb.txt\n", encoding="utf-8")
@@ -119,7 +119,7 @@ def test_load_manifest_reads_a_backslash_in_an_unescaped_line_as_itself(tmp_path
 
 
 def test_load_manifest_reads_a_crlf_line_end_as_sha256sum_does(tmp_path: Path) -> None:
-    """Measured: `sha256sum -c` (9.4) reports "a: OK" for a line "<sha>  a\\r\\n"."""
+    """`sha256sum -c` (9.4) reports "a: OK" for a line "<sha>  a\\r\\n"."""
     mod = _load_script_module()
     p = tmp_path / "m.txt"
     p.write_bytes(f"{'a' * 64}  data/a.txt\r\n\\{'b' * 64}  data/c\\r\r\n".encode())
@@ -377,7 +377,7 @@ def test_a_clean_drill_restores_every_sampled_file(tmp_path: Path) -> None:
 
 def test_a_path_holding_a_backslash_is_restored(tmp_path: Path) -> None:
     """restic matches --include with Go's filepath.Match, where '\\' escapes the next character:
-    glob.escape leaves a backslash alone, so `b\\c.txt` became a pattern for `bc.txt`."""
+    glob.escape leaves a backslash alone, so through it `b\\c.txt` is a pattern for `bc.txt`."""
     files = ["/data/b\\c.txt", "/data/a[1].txt", "/data/q?.txt", "/data/s*.txt"]
     env = _fake_env(tmp_path, files)
     rc, payload = _drill(tmp_path, env)
@@ -400,7 +400,7 @@ def test_a_sampled_file_the_restore_did_not_return_fails_the_drill(tmp_path: Pat
 def test_a_restored_file_that_cannot_be_read_is_status_two_not_a_traceback(
     tmp_path: Path,
 ) -> None:
-    """A restored file the drill may not open (its recorded mode is 000) was not checked: the
+    """A restored file the drill may not open (its recorded mode is 000) is not checked: the
     run reports it and exits 2, after the other files."""
     env = _fake_env(tmp_path, ["/data/a.txt", "/data/locked.txt"])
     rc, payload = _drill(tmp_path, env)
@@ -510,8 +510,8 @@ def test_record_manifest_keeps_the_entries_it_did_not_sample(tmp_path: Path) -> 
 def test_a_recorded_manifest_holding_a_newline_name_is_read_back_by_the_next_run(
     tmp_path: Path,
 ) -> None:
-    """The reviewer's case: --record-manifest replaced a good manifest with one the next run
-    refused ("not '<sha256>  <path>'"), so every later drill exited 2."""
+    """--record-manifest must not replace a good manifest with one the next run refuses
+    ("not '<sha256>  <path>'"), after which every later drill would exit 2."""
     names = ["/data/new\nline", "/data/a.txt", "/data/nel\x85ls ps"]
     env = _fake_env(tmp_path, [], FAKE_FILES_JSON=json.dumps(names))
     manifest = tmp_path / "m.txt"
@@ -528,7 +528,7 @@ def test_a_recorded_manifest_holding_a_newline_name_is_read_back_by_the_next_run
 def test_a_restic_ls_that_prints_nothing_is_status_two_not_an_empty_snapshot(
     tmp_path: Path,
 ) -> None:
-    """`restic ls --json` prints the snapshot before its nodes; without it the listing was not
+    """`restic ls --json` prints the snapshot before its nodes; without it the listing is not
     read, which is not a snapshot holding no file (exit 1)."""
     env = _fake_env(tmp_path, ["/data/a.txt"], FAKE_LS_STDOUT="")
     rc, payload = _drill(tmp_path, env)
@@ -546,8 +546,8 @@ def test_a_restic_ls_node_without_a_path_is_status_two(tmp_path: Path) -> None:
 
 
 def test_a_restic_snapshot_without_an_id_is_status_two(tmp_path: Path) -> None:
-    """One snapshot of two listed without its short_id was dropped, and the drill chose among
-    the rest as though the listing were whole."""
+    """One snapshot of two listed without its short_id must not be dropped, leaving the drill
+    to choose among the rest as though the listing were whole."""
     out = json.dumps([{"short_id": "abc12345"}, {"id": "no-short-id"}])
     env = _fake_env(tmp_path, ["/data/a.txt"], FAKE_SNAPSHOTS_STDOUT=out)
     rc, payload = _drill(tmp_path, env)
@@ -575,7 +575,7 @@ def test_a_borg_item_without_a_type_is_status_two(tmp_path: Path) -> None:
 
 def test_a_manifest_that_cannot_be_written_is_reported_and_exits_2(tmp_path: Path) -> None:
     # A manifest reached through a symbolic link is read, and its rewrite refused: the refusal
-    # was an uncaught OSError, a traceback with exit 1.
+    # is reported, never an uncaught OSError, a traceback with exit 1.
     env = _fake_env(tmp_path, ["/data/a.txt"])
     real = tmp_path / "real-manifest.txt"
     real.write_text(f"{'f' * 64}  data/other.txt\n", encoding="utf-8")
@@ -637,7 +637,7 @@ def test_drill_against_real_restic_repo(tmp_path: Path) -> None:
 
 @pytest.mark.requires("restic")
 def test_real_restic_restores_names_with_pattern_characters(tmp_path: Path) -> None:
-    """Measured with restic 0.16.4: an --include from glob.escape restored no `b\\c.txt`."""
+    """restic 0.16.4: an --include from glob.escape restores no `b\\c.txt`."""
     env = _restic_repo(tmp_path, ["b\\c.txt", "bc.txt", "a[1].txt", "q?.txt", "s*.txt"])
     report = tmp_path / "r.json"
     result = run_script(

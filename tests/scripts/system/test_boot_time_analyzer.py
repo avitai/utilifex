@@ -72,14 +72,12 @@ def _run(tmp_path: Path, *args: str) -> tuple[int, dict[str, Any], str]:
     return result.returncode, payload, result.stdout + result.stderr
 
 
-# Control: the old script passed this too.
 def test_help_exits_zero() -> None:
     result = run_script(SCRIPT_PATH, "--help")
     assert result.returncode == 0
     assert "systemd-analyze" in result.stdout.lower()
 
 
-# Control: the old script passed this too.
 def test_dry_run_runs_no_subcommand(tmp_path: Path) -> None:
     fixtures = _stand_in(tmp_path, blame="1.000s a.service\n")
     code, payload, _ = _run(tmp_path, "--dry-run")
@@ -88,7 +86,6 @@ def test_dry_run_runs_no_subcommand(tmp_path: Path) -> None:
     assert not (fixtures / "calls").exists()
 
 
-# Control: the old script passed this too.
 def test_a_missing_systemd_analyze_exits_2(tmp_path: Path) -> None:
     (tmp_path / "bin").mkdir()
     (tmp_path / "fixtures").mkdir()
@@ -99,7 +96,6 @@ def test_a_missing_systemd_analyze_exits_2(tmp_path: Path) -> None:
     assert any("systemd-analyze" in e for e in json.loads(report.read_text())["errors"])
 
 
-# Control: the old script passed this too.
 def test_a_failing_systemd_analyze_is_reported_as_failure(tmp_path: Path) -> None:
     fixtures = _stand_in(tmp_path)
     (fixtures / "time.err").write_text("Bootup is not yet finished.\n", encoding="utf-8")
@@ -111,7 +107,6 @@ def test_a_failing_systemd_analyze_is_reported_as_failure(tmp_path: Path) -> Non
 
 
 def test_slow_units_are_those_longer_than_the_threshold(tmp_path: Path) -> None:
-    # Control: the old script passed this too.
     _stand_in(tmp_path, blame="2.001s over.service\n2.000s equal.service\n")
     code, payload, _ = _run(tmp_path, "--slow-threshold", "2.0")
     assert code == 0
@@ -120,7 +115,6 @@ def test_slow_units_are_those_longer_than_the_threshold(tmp_path: Path) -> None:
 
 
 def test_blame_spans_of_several_words_and_units_are_read(tmp_path: Path) -> None:
-    # Control: the old script read these too; the test now goes through the command line.
     blame = "  1h 2min 3.5s long.service\n       2min whole.service\n     345ms fast.service\n"
     blame += "      12us tiny.mount\n"
     _stand_in(tmp_path, blame=blame)
@@ -135,7 +129,6 @@ def test_blame_spans_of_several_words_and_units_are_read(tmp_path: Path) -> None
     ]
 
 
-# Control: the old script passed this too.
 def test_the_total_after_the_equals_sign_is_the_boot_time(tmp_path: Path) -> None:
     time = "Startup finished in 2.584s (kernel) + 19.176s (initrd) + 47.847s (userspace)"
     _stand_in(tmp_path, time=time + " = 1min 9.608s \n", blame="1.000s a.service\n")
@@ -144,7 +137,6 @@ def test_the_total_after_the_equals_sign_is_the_boot_time(tmp_path: Path) -> Non
     assert payload["counts"]["total_seconds_x1000"] == 69608
 
 
-# Control: the old script passed this too.
 def test_a_single_phase_without_a_total_is_the_boot_time(tmp_path: Path) -> None:
     _stand_in(tmp_path, time="Startup finished in 296ms (userspace)\n", blame="1.000s a.service\n")
     code, payload, _ = _run(tmp_path)
@@ -168,7 +160,7 @@ def test_a_blame_line_that_cannot_be_read_exits_2_not_skipped(tmp_path: Path) ->
 
 # systemd-analyze(1): blame "prints a list of all running units, ordered by the time they
 # took to initialize"; on a booted system the list always holds units. A blame that exits 0
-# having listed none was read as "0 slow units" and the run reported success.
+# having listed none must not read as "0 slow units" and a successful run.
 @pytest.mark.parametrize("blame", ["", "\n", "   \n\n"], ids=["nothing", "a-blank-line", "blanks"])
 def test_a_blame_listing_no_units_exits_2_not_zero_slow_units(tmp_path: Path, blame: str) -> None:
     _stand_in(tmp_path, blame=blame)
@@ -231,7 +223,7 @@ def test_the_critical_chain_explanation_is_not_logged_as_part_of_the_chain(tmp_p
 
 
 def test_the_total_in_milliseconds_is_rounded_not_truncated(tmp_path: Path) -> None:
-    # 1.001 * 1000 is 1000.999... in binary floating point; truncating it reported 1000.
+    # 1.001 * 1000 is 1000.999... in binary floating point; truncating it would report 1000.
     _stand_in(tmp_path, time="Startup finished in 1.001s (userspace)\n", blame="1.000s a.service\n")
     code, payload, _ = _run(tmp_path)
     assert code == 0

@@ -293,7 +293,7 @@ $1"
 # with_sigpipe DISPOSITION CMD...: CMD with SIGPIPE at its default or ignored, set here rather
 # than inherited: a CI runner starts its jobs with SIGPIPE ignored, and "Signals ignored upon
 # entry to the shell cannot be trapped or reset" (man bash, SIGNALS), so a test that took the
-# runner's disposition passed on one machine and failed on another. `trap '' PIPE` in a parent
+# runner's disposition would pass on one machine and fail on another. `trap '' PIPE` in a parent
 # shell ignores it for the exec'd child; the default is set by Python's signal.signal(SIGPIPE,
 # SIG_DFL) and an exec, or by GNU env's --default-signal=PIPE where there is no python3 (the
 # Alpine and Debian containers).

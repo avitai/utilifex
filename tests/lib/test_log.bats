@@ -214,8 +214,8 @@ fail_demo() {
   assert_equal "$(jq -c .errors "$TEST_TMPDIR/r.json")" '["could not read /etc/x"]'
 }
 
-# A relative LOG_DIR named a directory under whatever the working directory happened to be, so
-# logs landed in the directory a run started in. The XDG Base Directory Specification says a
+# A relative LOG_DIR would name a directory under whatever the working directory happens to be,
+# so logs would land in the directory a run started in. The XDG Base Directory Specification says a
 # relative path in its variables "should be considered invalid and ignored", the rule the
 # library keeps for XDG_STATE_HOME; LOG_DIR is held to it as well.
 
@@ -231,7 +231,7 @@ fail_demo() {
 }
 
 @test "two runs in the same second keep both runs' log lines" {
-  # The name carries the second; the second run truncated the first's log.
+  # The name carries the second; the second run must not truncate the first's log.
   local first
   first="$(bash -c '. "$1/portable.sh"; . "$1/log.sh"; log_init same; log "first line"
     printf "%s" "$LOG_FILE"' _ "$UTILIFEX_LIB_BASH")"

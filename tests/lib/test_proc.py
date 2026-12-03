@@ -68,7 +68,7 @@ def test_run_raises_for_missing_command(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_proc_keeps_no_alias_of_portable_have() -> None:
-    """`utilifex.portable.have` is the one command check; `proc.have_command` was a copy."""
+    """`utilifex.portable.have` is the one command check; proc keeps no copy of it."""
     assert not hasattr(proc, "have_command")
 
 

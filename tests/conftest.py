@@ -55,7 +55,7 @@ def _scrub_utilifex_env() -> Iterator[None]:  # pyright: ignore[reportUnusedFunc
     subprocess children see it. If a test exercises that path, the env
     var leaks into later tests and silently breaks subprocess-based
     assertions in unrelated test files. This fixture cleans up the only
-    env vars our code writes.
+    env vars the package writes.
     """
     yield
     for key in [k for k in list(os.environ) if k.startswith("UTILIFEX_") or k == "DRY_RUN"]:

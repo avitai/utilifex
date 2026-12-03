@@ -140,7 +140,8 @@ def repository_with_a_held_script(root: Path) -> Path:
 
     `lib/bash` and `src/utilifex` (what `utilifex.portable.script_dir` looks for), and under
     `scripts/git/` the released `out.sh` and `wip.sh`, held with the reason "new: not yet
-    reviewed". No script in the repository is held yet; this is the held state the tests use.
+    reviewed". The repository's own held scripts change as they pass review; this fixture is
+    the held state the tests use.
 
     Returns:
         `root`.

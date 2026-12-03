@@ -587,7 +587,7 @@ def test_help_exits_zero() -> None:
 
 
 def test_an_age_reaching_before_the_calendar_is_a_usage_error() -> None:
-    # 2^63 days made timedelta raise OverflowError, a traceback with exit 1.
+    # 2^63 days makes timedelta raise OverflowError: it must be refused as a usage error.
     result = run_script(SCRIPT_PATH, "--registry", "http://127.0.0.1:9", "--age", str(2**63))
 
     assert result.returncode == 2

@@ -15,7 +15,7 @@ teardown() { utilifex_test_teardown; }
 report() { cat "$TEST_TMPDIR/r.json"; }
 
 # A stand-in dig that records its arguments. FAKE_DIG chooses its behaviour, in the
-# format dig 9.18 prints with +noall +comments +answer +stats (checked on this machine):
+# format dig 9.18 prints with +noall +comments +answer +stats:
 #   answer       NOERROR, one A record, a query time of 30 ms
 #   answer2      NOERROR, a different A record
 #   servfail     a SERVFAIL response: dig exits 0 (dig(1) RETURN CODES: "0 DNS response

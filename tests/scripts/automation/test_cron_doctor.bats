@@ -84,7 +84,7 @@ EOF
   [[ "$(cat "$TEST_TMPDIR/r.json")" != *"world-writable"* ]]
 }
 
-# Control: this passed before the mode came from file_mode as well.
+# Control: the mode, read through file_mode, of a plain file.
 @test "cron-doctor (control): a mode 757 target is reported world-writable" {
   mkdir -p "$TEST_TMPDIR/etc" "$TEST_TMPDIR/opt"
   printf '#!/bin/sh\n' > "$TEST_TMPDIR/opt/job.sh"
@@ -119,7 +119,7 @@ EOF
   [[ "$output" == *"must be privileged to use -u"* ]]
 }
 
-# Control: crontab's "no crontab for USER" was already read as an empty crontab.
+# Control: crontab's "no crontab for USER" reads as an empty crontab.
 @test "cron-doctor (control): a user with no crontab is an empty scan" {
   stand_in crontab "$(printf 'echo "no crontab for someone" >&2\nexit 1\n')"
   PATH="$TEST_TMPDIR/bin:$PATH" run "$SCRIPT" --user someone

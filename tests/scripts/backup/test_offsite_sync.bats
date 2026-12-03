@@ -225,9 +225,9 @@ _argv() { cat "$ARGV_LOG"; }
 }
 
 @test "offsite-sync: a connection string on a crypt remote is refused unless unencrypted is allowed" {
-  # The reviewer's case: `vault,type=local:PATH` passed the check, which read only the name
-  # before ",", and the files landed as plain text (measured with rclone 1.60.1: `cr` of type
-  # crypt in the configuration, `--dst cr,type=local:DIR` wrote the source file unencrypted).
+  # `vault,type=local:PATH` passes a check that reads only the name before ",", and the files
+  # land as plain text (rclone 1.60.1: with `cr` of type crypt in the configuration,
+  # `--dst cr,type=local:DIR` writes the source file unencrypted).
   # rclone docs, "Connection strings": "These can apply to modify existing remotes as well as
   # create new remotes", so the configured type says nothing about what rclone will use.
   local spec
@@ -245,8 +245,8 @@ _argv() { cat "$ARGV_LOG"; }
 
 @test "offsite-sync: an environment override of the crypt remote is refused unless allowed" {
   # rclone docs, "Config file": a remote's options can be set with RCLONE_CONFIG_<NAME>_<KEY>.
-  # Measured with rclone 1.60.1: RCLONE_CONFIG_CR_TYPE=local left `listremotes --long` reading
-  # "cr: crypt" while `rclone copy SRC cr:DIR` wrote the file unencrypted.
+  # rclone 1.60.1: RCLONE_CONFIG_CR_TYPE=local leaves `listremotes --long` reading
+  # "cr: crypt" while `rclone copy SRC cr:DIR` writes the file unencrypted.
   RCLONE_CONFIG_VAULT_TYPE=local run "$SCRIPT" --mode rclone --src "$SRC" --dst "$DST"
   [ "$status" -eq 2 ]
   [[ "$output" == *"RCLONE_CONFIG_VAULT_TYPE"* ]]
@@ -367,7 +367,7 @@ _argv() { cat "$ARGV_LOG"; }
 }
 
 @test "offsite-sync: DRY_RUN=true in the environment is refused before rclone runs" {
-  # bash read only "1" as a dry run, so "true" ran a real `rclone sync`; Python reads it as dry.
+  # Were only "1" a dry run in bash, "true" would run a real `rclone sync`; Python reads it as dry.
   local value
   for value in true yes on TRUE; do
     rm -f "$ARGV_LOG"
@@ -398,7 +398,8 @@ _argv() { cat "$ARGV_LOG"; }
 }
 
 @test "offsite-sync: a local source with a colon after a slash is listed as a local directory" {
-  # Read as a remote, it was listed with rclone lsf (here printing nothing) and refused as empty.
+  # Read as a remote, it would be listed with rclone lsf (here printing nothing) and refused
+  # as empty.
   mkdir -p "$TEST_TMPDIR/back:up"
   printf 'data' >"$TEST_TMPDIR/back:up/pack-1"
   run "$SCRIPT" --mode rclone --src "$TEST_TMPDIR/back:up" --dst "$DST"

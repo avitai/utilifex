@@ -3,7 +3,7 @@
 # Tests for scripts/development/strace-summary.sh.
 #
 # Most tests use a stand-in strace that writes, to the file given with -o, the summary table
-# `strace -c -f -o FILE -- ls /nonexistent-dir` wrote with strace 6.8 on the development host
+# `strace -c -f -o FILE -- ls /nonexistent-dir` writes with strace 6.8
 # (header, dashed rule, one row per syscall, dashed rule, total), then exits with the traced
 # command's status, as strace does ("strace exits with the same exit status" as the command,
 # man strace, EXIT STATUS). One test runs the real strace (installed on the CI runner).

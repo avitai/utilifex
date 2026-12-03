@@ -357,8 +357,8 @@ check_restic_unlocked() {
     not_checked "restic could not list the locks of $REPO (restic exit $rc)" check_unlocked
     return 2
   fi
-  # `restic list locks` prints one lock ID a line, the full 64 hex digits (measured with `restic
-  # list` in restic 0.16.4), and nothing when there is no lock; any other line was not read.
+  # `restic list locks` prints one lock ID a line, the full 64 hex digits (`restic list` in
+  # restic 0.16.4), and nothing when there is no lock; any other line was not read.
   lock_count=0
   while IFS= read -r line; do
     [[ -n $line ]] || continue

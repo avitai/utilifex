@@ -266,7 +266,7 @@ hadolint_style_exit_0() {
 
 @test "compose-lint: a jq that exits 0 printing nothing does not pass a compose file" {
   # jq(1), -e: "1 if the last output value was either false or null, or 4 if no valid result
-  # was ever produced"; a jq exiting 0 with no output passed the status test alone.
+  # was ever produced"; a jq exiting 0 with no output passes the status test alone.
   printf 'services:\n  web:\n    image: nginx:1.25\n' >"$TEST_TMPDIR/src/compose.yml"
   docker_compose_says "printf '%s' '{\"name\":\"src\",\"services\":{\"web\":{\"image\":\"nginx:1.25\"}}}'"
   stand_in jq 'exit 0'

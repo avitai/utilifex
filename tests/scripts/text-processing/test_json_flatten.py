@@ -36,7 +36,7 @@ def _round_trip(value: object) -> object:
     return json.loads(back.stdout)
 
 
-# Controls: the old script passed the next five too; they guard both directions.
+# Controls: the next five guard both directions.
 
 
 def test_help_exits_zero() -> None:
@@ -87,7 +87,6 @@ def test_unflatten_counts_input_lines(tmp_path: Path) -> None:
 
 
 def test_invalid_json_exits_2() -> None:
-    # Control: the old script refused this too.
     assert run_script(SCRIPT_PATH, stdin="not-json").returncode == 2
 
 
@@ -113,7 +112,7 @@ def test_input_nested_too_deeply_exits_2_without_a_traceback() -> None:
 @pytest.mark.parametrize("locale", ["C", "C.UTF-8"])
 def test_input_that_is_not_utf8_exits_2_without_a_traceback(locale: str) -> None:
     # In the C locale Python reads standard input with surrogateescape, so the script must
-    # decode it as UTF-8 itself: this test passed on one machine and failed on another.
+    # decode it as UTF-8 itself, or the result would depend on the machine's locale.
     env = {**os.environ, "LC_ALL": locale, "LANG": locale}
     env.pop("PYTHONUTF8", None)
     result = subprocess.run(  # noqa: S603 - fixed argv list
@@ -153,7 +152,6 @@ def test_unflatten_refuses_a_scalar_root_with_other_lines() -> None:
 
 
 def test_unflatten_refuses_a_path_through_a_scalar() -> None:
-    # Control: the old script refused this too.
     result = run_script(SCRIPT_PATH, "--unflatten", stdin=".a = 1\n.a.b = 2\n")
     assert result.returncode == 2
 
@@ -162,8 +160,8 @@ def test_unflatten_refuses_a_path_through_a_scalar() -> None:
 def test_a_report_or_output_path_that_cannot_be_written_exits_2_naming_it(
     tmp_path: Path, where: str
 ) -> None:
-    # A directory raised IsADirectoryError, a traceback with exit 1; a missing directory was
-    # created for the report.
+    # A directory would raise IsADirectoryError, a traceback with exit 1; a missing directory
+    # must not be created for the report.
     target = tmp_path if where == "a directory" else tmp_path / "absent" / "x.json"
     for option in ("--json-report", "--output"):
         result = run_script(SCRIPT_PATH, option, str(target), stdin='{"a": 1}')
@@ -194,8 +192,9 @@ def test_dry_run_writes_no_output_and_changes_nothing(tmp_path: Path) -> None:
 
 
 # Numbers at the edges of what a float holds. Python's json module reads each as a float or
-# an int, so 1e400 became Infinity (which --unflatten then refused), 0.10000000000000000001
-# became 0.1, and -0 became 0. Each number is kept as the input spells it, both ways.
+# an int, so read that way 1e400 becomes Infinity (which --unflatten then refuses),
+# 0.10000000000000000001 becomes 0.1, and -0 becomes 0. Each number is kept as the input
+# spells it, both ways.
 _EDGE_NUMBERS = [
     "1e400",
     "-1e400",

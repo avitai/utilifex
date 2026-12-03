@@ -89,7 +89,7 @@ def test_dry_run_flag_propagates_to_context() -> None:
 def test_typer_builds_on_the_click_the_package_imports() -> None:
     # utilifex.cli reads a parameter's source with click's ParameterSource and extends typer's
     # group, and utilifex.job.cli catches click's exceptions: true only of a typer built on
-    # click itself. typer 0.26 carries its own copy, and --dry-run went unseen under it
+    # click itself. typer 0.26 carries its own copy, and --dry-run goes unseen under it
     # (pyproject.toml bounds typer below 0.26).
     assert issubclass(typer.core.TyperGroup, click.Group)
     assert issubclass(typer.Context, click.Context)
@@ -263,7 +263,7 @@ def test_finalize_report_that_cannot_be_written_exits_2_naming_it(
 
 @pytest.mark.parametrize("args", [["--log-level=BOGUS"], ["--log-level", "loud"], ["--log-level="]])
 def test_an_unknown_log_level_is_refused_with_exit_2(args: list[str]) -> None:
-    # As args_parse_common in lib/bash/args.sh: an unknown level was read as INFO.
+    # As args_parse_common in lib/bash/args.sh: an unknown level is refused, not read as INFO.
     result = CliRunner().invoke(_make_dummy_app(), args)
     assert result.exit_code == 2
     assert "--log-level" in result.output
@@ -283,7 +283,7 @@ def test_every_log_level_is_accepted_in_any_case(level: str) -> None:
 @pytest.mark.parametrize("value", ["true", "yes", "on", "TRUE", "2", " 1", "false", "no"])
 def test_a_dry_run_value_in_the_environment_that_is_not_0_or_1_is_refused(value: str) -> None:
     # lib/bash/dryrun.sh refuses the same values; Click alone would read "true" as a dry run
-    # where bash ran for real.
+    # where bash would run for real.
     result = CliRunner().invoke(_make_dummy_app(), [], env={"DRY_RUN": value})
     assert result.exit_code == 2
     assert "DRY_RUN" in result.output
@@ -386,7 +386,7 @@ def test_the_traceback_of_an_internal_error_is_shown_at_debug(tmp_path: Path) ->
 @pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP", "SIGINT"])
 def test_hup_int_and_term_unwind_the_run_and_end_it_with_130(tmp_path: Path, name: str) -> None:
     # Python's default for SIGTERM and SIGHUP ends the process without unwinding: the
-    # temporary directory stayed behind, and no report said why the run ended.
+    # temporary directory would stay behind, and no report would say why the run ended.
     done = _run_ending(tmp_path, "--action", name, "--json-report", str(tmp_path / "r.json"))
     assert done.returncode == 130, done.stderr
     payload = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))

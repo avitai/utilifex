@@ -199,7 +199,7 @@ count() { jq -r ".counts.$1" "$REPORT"; }
 
 @test "image-vuln-scan: a scanner that exits 0 with no output is 'could not check' (exit 2)" {
   # An empty document is no scan result: jq reads no value from it and prints nothing, which
-  # counted as zero findings.
+  # must not count as zero findings.
   stand_in trivy 'exit 0'
   scan --scanner trivy nginx:1.25
   [ "$status" -eq 2 ]
@@ -235,7 +235,7 @@ exec "$@"'
 # prints to that number.
 
 @test "image-vuln-scan: a jq that exits 0 printing nothing is status 2, not critical=0" {
-  # The reviewer's case: one CRITICAL in the report, "critical=0", exit 0.
+  # Taken at its exit status, this jq gives "critical=0", exit 0, for one CRITICAL.
   make_scanner trivy 0 '{"SchemaVersion":2,"Results":[{"Vulnerabilities":[{"Severity":"CRITICAL"}]}]}'
   stand_in jq 'exit 0'
   scan img:1 --scanner trivy

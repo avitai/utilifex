@@ -191,7 +191,7 @@ def test_docstring_examples_pass_the_image_as_an_option() -> None:
 
 def test_a_timeout_too_large_to_wait_for_is_a_usage_error(tmp_path: Path) -> None:
     env = _stand_in_docker(tmp_path, _row("/bin/sh -c echo"))
-    # 2^63 reached subprocess's wait and raised OverflowError, a traceback with exit 1.
+    # 2^63 overflows subprocess's wait (OverflowError): it must be refused as a usage error.
     result = run_script(SCRIPT_PATH, "--image", "x:1", "--timeout", str(2**63), env=env)
 
     assert result.returncode == 2
@@ -237,7 +237,7 @@ def test_an_image_that_looks_like_an_option_reaches_docker_after_the_separator(
     tmp_path: Path,
 ) -> None:
     # docker's CLI parses flags with pflag: "Flag parsing stops after the terminator '--'". An
-    # --image of "--format=x" once reached `docker history` as its own --format.
+    # --image of "--format=x" before it would reach `docker history` as its own --format.
     bin_dir = tmp_path / "bin"
     record = tmp_path / "argv.json"
     stand_in(

@@ -14,7 +14,7 @@
 # What DRY_RUN means, the same in bash and in utilifex.cli: "1" is a dry run; "0", empty or
 # unset is a real one; any other value is a usage error, refused with exit 2 before any work
 # (docs/style.md, "Universal CLI flags"). Click, under Typer, would read "true", "yes" and "on"
-# as a dry run where bash read them as a real one; neither reading is guessed now. -n and
+# as a dry run where bash would read them as a real one, so neither reading is guessed. -n and
 # --dry-run on the command line set DRY_RUN=1 whatever the environment held. would_run takes
 # any value but "0" as a dry run, so a script that never validated still changes nothing.
 #

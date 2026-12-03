@@ -226,7 +226,7 @@ def test_the_header_examples_paste_into_a_shell(tmp_path: Path) -> None:
 
 
 # The window reaches back from now in float seconds (`now - window`), as far as the library's
-# MAX_DAYS_AGO, back to 0001-01-01; a longer one ended the run in an OverflowError traceback.
+# MAX_DAYS_AGO, back to 0001-01-01; a longer one would end the run in an OverflowError traceback.
 MAX_WINDOW_S = int(timedelta(days=MAX_DAYS_AGO).total_seconds())
 
 

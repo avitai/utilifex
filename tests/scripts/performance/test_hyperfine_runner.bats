@@ -100,7 +100,7 @@ with_stand_in() {
   [ ! -e "$HF_CALLS" ]
 }
 
-# Against the old script this ran the command: bash evaluates an array subscript, and the
+# Unchecked, this would run the command: bash evaluates an array subscript, and the
 # command substitution in it, when a variable name is compared in (( )).
 @test "hyperfine-runner: a --max-runs that is not a whole number is refused before arithmetic" {
   with_stand_in
@@ -116,7 +116,7 @@ with_stand_in() {
   [ ! -e "$HF_CALLS" ]
 }
 
-# Control: the old script passed this too; it guards the success path of the rewrite.
+# Control: it guards the success path.
 @test "hyperfine-runner: a run writes hyperfine's JSON and a success report" {
   with_stand_in
   run "$SCRIPT" --command 'sleep 0.01' --warmup 0 --min-runs 2 \
@@ -171,7 +171,6 @@ assert [r["command"] for r in data["results"]] == ["sleep 0.01"]' "$TEST_TMPDIR/
   [[ "$(cat "$TEST_TMPDIR/r.json")" == *'"status": "dry-run"'* ]]
 }
 
-# Control: the old script created no directories in a dry run either.
 @test "hyperfine-runner: a dry run creates no output directories" {
   run "$SCRIPT" --command 'true' --dry-run \
     --hyperfine-json "$TEST_TMPDIR/hf/out.json" --markdown-out "$TEST_TMPDIR/md/out.md"
@@ -202,7 +201,7 @@ assert [r["command"] for r in data["results"]] == ["sleep 0.01"]' "$TEST_TMPDIR/
 
 @test "hyperfine-runner: a run that fails after the first benchmark keeps the previous exports" {
   # hyperfine writes its exports after each benchmark: the partial export of a run that then
-  # failed replaced the complete one of the run before, while the script exited 2.
+  # fails must not replace the complete one of the run before.
   with_stand_in
   mkdir out
   printf 'previous complete export\n' > out/hf.json

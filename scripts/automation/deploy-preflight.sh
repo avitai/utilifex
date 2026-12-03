@@ -320,9 +320,9 @@ check_dir() {
 # sockets, one per line, as host:port (Linux) or host.port (macOS netstat). Nothing before the
 # column header is read, and a listing without one exits 3: an empty listing is not evidence that
 # no port is open. The headers, column 4 being the local address in each:
-#   ss -ltn (iproute2 6.1.0, measured; printed with no rows too):
+#   ss -ltn (iproute2 6.1.0; printed with no rows too):
 #     "State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess"
-#   netstat -ltn (net-tools, measured), after "Active Internet connections (only servers)":
+#   netstat -ltn (net-tools), after "Active Internet connections (only servers)":
 #     "Proto Recv-Q Send-Q Local Address           Foreign Address         State"
 #   macOS netstat -an -p tcp (Apple's netstat.tproj/inet.c): "Proto", "Recv-Q", "Send-Q",
 #     "Local Address", "Foreign Address", "(state)".

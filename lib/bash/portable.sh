@@ -229,9 +229,9 @@ timeout_command() {
 # This refers to the local file system", "remote:path/to/dir" a remote, whose name "May only
 # contain 0-9, A-Z, a-z, _, -, . and space" ("Valid remote names"). So a "/" before the first
 # colon makes PATH local ("./a:b", "/abs/a:b", "a/b:c"), and a colon with no "/" before it makes
-# it remote ("host:x", "user@host:x", "[::1]:x", "remote:x", ":backend:x"); measured with rsync
-# 3.2.8 and rclone 1.60.1. Reading every path with a colon as remote made the callers skip their
-# checks of a local destination such as "$PWD/d:1".
+# it remote ("host:x", "user@host:x", "[::1]:x", "remote:x", ":backend:x"), as rsync
+# 3.2.8 and rclone 1.60.1 read them. Reading every path with a colon as remote would make the
+# callers skip their checks of a local destination such as "$PWD/d:1".
 is_local() {
   local path="${1-}"
   [[ $path != *:* ]] && return 0

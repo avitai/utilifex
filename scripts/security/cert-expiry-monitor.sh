@@ -310,7 +310,7 @@ LIST_ERROR=""
 # to $WORK/cert.1, $WORK/cert.2 ... and set N_CERTS; on failure set LIST_ERROR. The PEM text is
 # never split here: `openssl crl2pkcs7 -nocrl -certfile` reads every certificate in the file
 # the way openssl's PEM reader does (a BEGIN line with trailing spaces, "X509 CERTIFICATE" and
-# "TRUSTED CERTIFICATE" included; measured with OpenSSL 3.6.4 and 3.0.13), skipping the text
+# "TRUSTED CERTIFICATE" included, in OpenSSL 3.6.4 and 3.0.13), skipping the text
 # around them (an s_client transcript), and `openssl pkcs7 -print_certs` writes them back out
 # in its own form, each "preceded by their subject and issuer names" (LibreSSL's openssl(1),
 # which has both commands and no storeutl; OpenSSL's storeutl -certs exits 1 on an s_client

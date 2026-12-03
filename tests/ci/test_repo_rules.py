@@ -491,9 +491,9 @@ def test_pytest_gives_every_test_a_limit() -> None:
 # /bin/bash 3.2 each one stops with the floor's message, which is what portable.sh is for.
 @pytest.mark.requires("bash")
 def test_a_shell_script_finds_its_library_with_no_command_on_path(tmp_path: Path) -> None:
-    # The prologue once ran dirname and basename before the library loaded, so with coreutils
-    # missing a script ended with status 127 and "command not found" instead of reaching the
-    # library. Parameter expansion needs no command: --version runs on bash builtins alone.
+    # A prologue that runs dirname or basename before the library loads ends, with coreutils
+    # missing, with status 127 and "command not found" instead of reaching the library.
+    # Parameter expansion needs no command: --version runs on bash builtins alone.
     shutil_bash = shutil.which("bash")
     assert shutil_bash is not None
     (tmp_path / "bash").symlink_to(shutil_bash)
@@ -787,7 +787,7 @@ def test_the_stop_at_first_operand_check_tells_a_wrapper_from_an_operand_reader(
 
 # A BSD utility reads its options with getopt(3), which stops "up to the first non-option
 # argument" and does not permute (macOS getopt(3)), so a `--` after an operand is an operand
-# itself: macOS chmod ran `chmod +x -- FILE` as a chmod of a file named "--". `--` is portable
+# itself: macOS chmod reads `chmod +x -- FILE` as a chmod of a file named "--". `--` is portable
 # only before the first operand. chmod, chown and chgrp take a mode or an owner first; a path
 # after it that could begin with "-" goes through path_operand instead.
 _DASHES_AFTER_AN_OPERAND = re.compile(
@@ -985,7 +985,7 @@ def test_the_first_person_sweep_finds_each_form(tmp_path: Path) -> None:
     assert _first_person(script, script.read_text(encoding="utf-8")) == [1]
 
 
-# The scripts held from release, each because a review found one of the three faults the bar in
+# The scripts held from release, each for one of the three faults the bar in
 # docs/development/contributing.md ("From held to released") names. This list is the reviewed
 # decision: a status cannot change in a header without the change here, in the same pull request.
 HELD_SCRIPTS = frozenset(
@@ -1352,9 +1352,9 @@ def test_a_held_script_offered_outside_markdown_is_found(tmp_path: Path) -> None
 # only for "Linux only" off Linux, or "TOOL IS installed; this test only runs on hosts without
 # TOOL". A test that needs a tool requires it (`pytest.mark.requires`, tests/prerequisites.py;
 # for bats, tests/setup_suite.bash) and fails without it, naming the remedy. The checker sees a
-# skip only where it happens, and every CI runner has the tools, so test_json.bats skipped five
-# tests "jq not installed" on a machine without jq and nothing caught it. This reads every
-# skip's reason in the test sources instead.
+# skip only where it happens, and every CI runner has the tools, so a skip such as "jq not
+# installed" would go unseen on every runner and fire only on a machine without jq. This reads
+# every skip's reason in the test sources instead.
 _BATS_SKIP = re.compile(r"""(?:^\s*|[;&|{]\s*|\bthen\s+)skip(?:\s+(["'])(.*?)\1)?\s*(?:#.*)?$""")
 _PY_SKIP = re.compile(r"""(?:\breason=|\bpytest\.skip\()\s*(?:(["'])(.*?)\1|([A-Z_]+)\b)""")
 
@@ -1416,7 +1416,8 @@ def test_every_skip_in_the_tests_is_one_the_skip_rule_allows() -> None:
 
 
 def test_a_skip_for_want_of_bash_or_restic_is_refused() -> None:
-    # The two skips the suite once made, planted where they were: each is refused.
+    # A skip for a bash below the floor and one for a missing tool, planted in real test files
+    # beside an allowed one: each of the two is refused.
     floor = (
         "only runs where bash is 4.3 or later, which lib/bash needs; "
         "make setup-check says how to get it"

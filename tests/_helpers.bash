@@ -88,7 +88,7 @@ stand_in() {
 # (i.e., up to the first non-option argument) ... returns -1" and does not permute argv (macOS
 # getopt(3)); macOS chmod(1)'s synopsis is "chmod [-fhv] [-R [-H | -L | -P]] mode file ...". So
 # a `--` after the mode is a file named "--": "chmod: --: No such file or directory", exit 1, as
-# the macOS CI runner printed for `chmod +x -- FILE`. GNU chmod permutes and accepts it.
+# macOS chmod reports for `chmod +x -- FILE`. GNU chmod permutes and accepts it.
 stand_in_bsd_chmod() {
   local real
   real="$(command -v chmod)"

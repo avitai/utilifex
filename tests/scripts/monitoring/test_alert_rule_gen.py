@@ -339,8 +339,8 @@ def test_dry_run_writes_no_rule_file_and_changes_nothing(tmp_path: Path) -> None
 
 
 def test_an_output_it_could_not_write_is_refused_before_promtool_runs(tmp_path: Path) -> None:
-    # The rule file is written after the check; an --output that is a directory was refused
-    # only then, after promtool had run.
+    # The rule file is written after the check; checked only then, an --output that is a
+    # directory would be refused after promtool had run.
     env = _stand_in_promtool(tmp_path, 0)
     (tmp_path / "out.yml").mkdir()
     spec = tmp_path / "s.toml"

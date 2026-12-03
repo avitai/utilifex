@@ -438,8 +438,8 @@ def test_configs_holding_private_keys_are_never_readable_by_others(
 def test_a_config_that_is_a_symbolic_link_is_refused_never_written_through(
     tmp_path: Path,
 ) -> None:
-    # os.open(path, O_WRONLY | O_CREAT | O_TRUNC) followed the link and wrote the private key
-    # wherever it pointed.
+    # os.open(path, O_WRONLY | O_CREAT | O_TRUNC) follows the link and would write the private
+    # key wherever it points.
     first, out, _ = _generate(tmp_path, _spec_text())
     assert first.returncode == 0, first.stderr
     elsewhere = tmp_path / "elsewhere.conf"
@@ -458,9 +458,8 @@ def test_a_config_that_is_a_symbolic_link_is_refused_never_written_through(
 
 
 def test_a_refused_last_destination_writes_no_config_at_all(tmp_path: Path) -> None:
-    # The configs were written one at a time: the server config and the first peers landed
-    # before the last destination was refused, so wg0.conf named a peer whose config was
-    # never written.
+    # Written one at a time, the server config and the first peers would land before the last
+    # destination is refused, leaving wg0.conf naming a peer whose config is never written.
     out = tmp_path / "out"
     out.mkdir()
     (out / "extra-1.conf").symlink_to(tmp_path / "nowhere.conf")
@@ -516,7 +515,7 @@ def test_a_path_too_long_for_the_system_is_named_not_a_traceback(
     tmp_path: Path, args: list[str]
 ) -> None:
     # stat(2) fails with ENAMETOOLONG past NAME_MAX; Path.is_file() raises it rather than
-    # answering False, and the run ended in a traceback.
+    # answering False, so the run must catch it rather than end in a traceback.
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("[all]\nlocalhost\n", encoding="utf-8")
     long = str(tmp_path / ("a" * 5000))
