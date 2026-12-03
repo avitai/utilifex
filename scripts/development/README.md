@@ -28,15 +28,20 @@ command's own, as with `strace`, `env` and `time`. Neither `strace-summary.sh` n
 writes anything but its log to the log directory: their outputs go
 where `--raw`, `--output` and `--core` say.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `rr`, `bpftrace`, `valgrind`, `heaptrack`, `lldb`, `perf`. The reasons:
+The scripts here do not wrap `rr`, `bpftrace`, `valgrind`, `heaptrack`,
+`lldb` or `perf`:
 
 - They need root or kernel-level setup that breaks CI portability.
 - They produce binary artifacts (rr traces, perf profiles, heaptrack
   recordings) that this category has no viewer for.
 - Most operators don't *have* them installed by default; the
   wrappers would be ones nobody can run.
+
+For `perf`, the performance category's
+[`flamegraph-from-perf.sh`](../performance/flamegraph-from-perf.sh)
+records a profile and renders it as a flamegraph.
 
 The four shipped here need only Python or a widely packaged tool
 (`strace`, `gdb`, `journalctl`), are cheap to wrap, and answer the

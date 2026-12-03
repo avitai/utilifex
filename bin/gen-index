@@ -45,18 +45,23 @@ _REPO_BLOB_URL = "https://github.com/avitai/utilifex/blob/main"
 def _render_script(script: Script, repo_root: Path, heading: str) -> list[str]:
     url = f"{_REPO_BLOB_URL}/{script.path.relative_to(repo_root)}"
     marker = " (held)" if script.is_held else ""
-    lines = [f"{heading} [`{script.path.name}`]({url}){marker}", ""]
+    fields: list[tuple[str, str]] = []
     if script.is_held:
-        lines.append(f"**Held:** {script.held_reason or 'no reason given'}")
-    lines.append(f"**Purpose:** {script.purpose or '-'}")
+        fields.append(("Held", script.held_reason or "no reason given"))
+    fields.append(("Purpose", script.purpose or "-"))
     if script.tags:
-        lines.append(f"**Tags:** {', '.join(script.tags)}")
+        fields.append(("Tags", ", ".join(script.tags)))
     if script.os:
-        lines.append(f"**OS:** {script.os}")
+        fields.append(("OS", script.os))
     if script.deps_required:
-        lines.append(f"**Required deps:** {' '.join(script.deps_required)}")
-    lines.append("")
-    return lines
+        fields.append(("Required deps", " ".join(script.deps_required)))
+    # One list item per field: consecutive plain lines would render as one paragraph.
+    return [
+        f"{heading} [`{script.path.name}`]({url}){marker}",
+        "",
+        *(f"- **{label}:** {value}" for label, value in fields),
+        "",
+    ]
 
 
 def _render_category(category: str, rows: list[Script], repo_root: Path) -> str:
@@ -68,7 +73,7 @@ def _render_category(category: str, rows: list[Script], repo_root: Path) -> str:
     )
     lines.append(
         "Every script here is released, except any under **Held, not yet released**: a held "
-        "script is in the repository and has not yet passed review (see the "
+        "script is in the repository and is not ready to rely on, for the reason given (see the "
         "[contributing guide](../development/contributing.md)), and `bin/install.sh` installs it "
         "only with `--include-held`.\n"
     )

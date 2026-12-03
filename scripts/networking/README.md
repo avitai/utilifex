@@ -20,18 +20,17 @@
 Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `pcap-analyzer`, `ssh-tunnel-manager`,
-`tailscale-fleet-audit`. The reasons:
+These jobs are left to existing tools:
 
-- **`pcap-analyzer`** without `scapy`/`dpkt` would be a thin shim
-  over `tshark`; no value-add. Use `tshark -z` directly.
-- **`ssh-tunnel-manager`** duplicates `autossh` + a systemd unit;
-  the better path is to generate the unit via the
+- **Packet capture analysis**: without `scapy`/`dpkt` a script would
+  be a thin shim over `tshark`; use `tshark -z` directly.
+- **Managing SSH tunnels** is what `autossh` and a systemd unit do;
+  generate the unit with the
   [automation/](../automation/systemd-timer-builder.py) tooling.
-- **`tailscale-fleet-audit`** is vendor-specific (Tailscale's
-  `tailscale status` is the right tool); covered in the matrix.
+- **Auditing a Tailscale fleet** is vendor-specific: Tailscale's
+  `tailscale status` is the right tool, covered in the matrix.
 
 The four shipped here cover the **protocol-agnostic, CI-applicable**
 core of the workflow. Every one runs in seconds; only the firewall

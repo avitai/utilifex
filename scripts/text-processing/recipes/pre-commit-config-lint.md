@@ -25,9 +25,10 @@ output suitable for CI artifacts.
 - utilifex installed with `bin/install.sh --include-held` on the developer
   machines, which writes the `utilifex-text-processing-config-validator` (held)
   launcher into `~/.local/bin` (on your `PATH`).
-- `python3` 3.11+ on `PATH`: the script uses it for JSON and, via
-  `tomllib`, for TOML.
-- For YAML: PyYAML installed for that `python3` (`yq` is not used: it does
+- The clone's Python environment, built by `uv sync --locked`: the script
+  reads JSON, YAML (with PyYAML) and TOML (with `tomllib`) under the
+  clone's own `.venv/bin/python`, never a `python3` on `PATH`, and exits 2
+  when that environment or PyYAML is missing (`yq` is not used: it does
   not refuse a repeated mapping key).
 - For XML: `libxml2-utils` (`xmllint`) installed.
 

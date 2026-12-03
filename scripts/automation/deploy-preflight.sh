@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Purpose: gate a deploy by checking host fitness against a TOML spec
+# Purpose: gate a deploy by checking host fitness against a line-based spec
 # Tags: deploy, preflight, automation, validation
 # Deps-Required:
 # Deps-Optional: df ss netstat vm_stat

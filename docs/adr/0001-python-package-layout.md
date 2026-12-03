@@ -5,7 +5,7 @@
 
 ## Context
 
-The first layout placed both helper libraries under `lib/`:
+Both helper libraries could live under `lib/`:
 
 ```text
 lib/
@@ -13,28 +13,28 @@ lib/
 └── python/    # importable Python package
 ```
 
-The motivation was symmetry: both helper trees in one place, and
-keeping `lib/` the obvious answer to *"where do the shared helpers live?"*
+The appeal is symmetry: both helper trees in one place, and
+`lib/` the obvious answer to *"where do the shared helpers live?"*
 
-Three hatchling mappings in `pyproject.toml` were tried:
+Hatchling offers three mappings in `pyproject.toml` for that layout:
 
 1. **`packages = ["lib/python/utilifex"]`** with no `sources` rewrite.
-   Hatchling silently produced an empty wheel (only the `.dist-info`
-   was installed).
+   Hatchling silently produces an empty wheel (only the `.dist-info`
+   is installed).
 2. **`force-include = { "lib/python/utilifex" = "utilifex" }`**. This
-   produced a wheel with the package contents, BUT `force-include`
+   produces a wheel with the package contents, BUT `force-include`
    *copies* files at build time. An editable install (`uv pip install
-   -e .`) ended up pointing at the copy under
+   -e .`) points at the copy under
    `.venv/lib/python3.12/site-packages/utilifex/`, not the source, so
-   any edit required a reinstall to take effect.
+   any edit requires a reinstall to take effect.
 3. **`sources = ["lib/python"]` + `packages = ["lib/python/utilifex"]`**.
-   Hatchling silently produced an empty wheel, same as (1).
+   Hatchling silently produces an empty wheel, same as (1).
 
-None of these gave a working editable install rooted under `lib/python/`.
+None of these gives a working editable install rooted under `lib/python/`.
 
 ## Decision
 
-Move the Python package to `src/utilifex/` (PEP 517 src-layout).
+Place the Python package at `src/utilifex/` (PEP 517 src-layout).
 Hatchling supports this with a single line:
 
 ```toml
@@ -69,8 +69,8 @@ both helper trees together.
 
 ### Neutral
 
-- No change at run time. The package's import path stays `utilifex`;
-  only the location of its source moved.
+- No effect at run time: the package's import path is `utilifex`
+  whichever directory holds its source.
 
 ## References
 

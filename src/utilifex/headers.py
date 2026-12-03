@@ -6,7 +6,7 @@ One reader for every tool that needs a script's header (`find-script`, `gen-inde
 A shell script carries the fields as comments, a Python script as the first lines of its
 docstring, which may open with a prefix such as `r`.
 
-The status says whether a script has passed review (docs/style.md, "Required header"):
+The status says whether a script is ready to rely on (docs/style.md, "Required header"):
 `Status: released`, or `Status: held` with a one-line `Held-Reason:` saying why. A held script
 stays in the repository and is marked as held wherever it is offered.
 """

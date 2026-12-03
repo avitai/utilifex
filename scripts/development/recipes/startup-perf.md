@@ -1,7 +1,7 @@
 # Recipe: explain why a binary takes seconds to start
 
-> Symptom: `./server` takes 3 s to print "ready". You expect <500 ms.
-> Goal: identify the syscalls eating the time and fix them.
+> - **Symptom:** `./server` takes 3 s to print "ready". You expect <500 ms.
+> - **Goal:** identify the syscalls eating the time and fix them.
 
 ## Step 1: Get the syscall timing table
 

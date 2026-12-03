@@ -23,20 +23,21 @@ connect to a database read connection info from the standard libpq /
 mysql env vars (`PG*` / `MYSQL_*`); there is no
 `utilifex`-specific config layer.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `backup-restore-tester`, `atlas-lint-precommit`, `pgvector-index-tuner`. The reasons:
+These jobs are left to other categories or to existing tools:
 
-- **`backup-restore-tester`** would substantially overlap with
-  [`scripts/backup/restore-drill.py`](../backup/restore-drill.py).
-  The backup category is the right home for the "is this restorable?"
-  test; this category is for *runtime* operational tooling.
-- **`atlas-lint-precommit`** would wrap the Atlas lint command, which
-  [went paywalled](https://dev.to/mickelsamuel/atlas-paywalled-their-migration-linter-here-are-your-free-alternatives-4god).
-  The toolkit ships its own free linter (`migration-safety-checker.py` (held))
+- **Testing that a backup restores** is the backup category's job:
+  [`scripts/backup/restore-drill.py`](../backup/restore-drill.py)
+  answers "is this restorable?"; this category is for *runtime*
+  operational tooling.
+- **Linting migrations with Atlas** needs a paid plan, since the Atlas
+  lint command
+  [is no longer free](https://dev.to/mickelsamuel/atlas-paywalled-their-migration-linter-here-are-your-free-alternatives-4god).
+  The toolkit has its own free linter (`migration-safety-checker.py` (held))
   instead.
-- **`pgvector-index-tuner`** is too domain-specific (vector search
-  ANN parameters).
+- **Tuning pgvector indexes** (vector search ANN parameters) is too
+  domain-specific.
 
 The four shipped here are **vendor-neutral, env-driven, CI-friendly**
 and answer the four questions above.

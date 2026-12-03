@@ -21,18 +21,19 @@
 Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `bottleneck-detector`, `parca-baseline-comparator`, `samply-record`. The reasons:
+These jobs are left to existing tools or to a runbook:
 
-- **`bottleneck-detector`** combining perf+iostat+mem is essentially
-  Brendan Gregg's "Linux Performance in 60 Seconds" runbook:
-  better followed by hand than wrapped. For the CPU side, see
+- **Finding a bottleneck across CPU, disk and memory** (perf, iostat
+  and memory together) is Brendan Gregg's "Linux Performance in 60
+  Seconds" runbook: better followed by hand than wrapped. For the CPU
+  side, see
   [`recipes/cpu-flamegraph-walkthrough.md`](recipes/cpu-flamegraph-walkthrough.md).
-- **`parca-baseline-comparator`** would require a running Parca
-  server; out of scope for a stock CI runner.
-- **`samply`** is interactive (output viewed in Firefox Profiler);
-  CI doesn't have a UI to view the result. Use it locally.
+- **Comparing continuous profiles against a baseline** needs a running
+  Parca server; out of scope for a stock CI runner.
+- **Recording with `samply`** is interactive (output viewed in Firefox
+  Profiler), and CI has no UI to view the result. Use it locally.
 
 The four shipped here cover the **non-interactive, CI-applicable**
 core of the workflow.
@@ -90,8 +91,8 @@ measurements", `1` "allow both kernel and user measurements", `0`
 `-1` "no restrictions". So sampling **your own process** works at
 `2` or below, with kernel frames only at `1` or below. A value above
 `2` is not described in that page; some distributions' kernels use it
-to refuse perf to unprivileged users altogether (an Ubuntu 6.8 kernel
-reads `4` with no sysctl setting it).
+to refuse perf to unprivileged users altogether (`4` is the default of
+Ubuntu's 6.8 distribution kernel).
 `CAP_PERFMON` (or root) lifts these limits, and attaching to another
 user's process needs it. See
 [`docs/threat-model.md`](../../docs/threat-model.md) for the

@@ -25,10 +25,10 @@ together.
 [Keep a Changelog](https://keepachangelog.com/): every change a user can
 see goes under `## [Unreleased]` in the pull request that makes it (the
 `changelog-required` check asks for it), and a release moves those entries
-under its version and date. Until 0.1.0 is tagged, `[Unreleased]` holds the
-description of that first release, and a change before then edits that
-description rather than adding a "Fixed" or "Changed" entry for something
-no release has shipped.
+under its version and date. `[Unreleased]` describes the
+next release, and a change to something it lists edits that entry in place
+rather than adding a "Fixed" or "Changed" entry for something no release
+has shipped.
 
 To cut release `X.Y.Z`:
 
@@ -45,7 +45,7 @@ To cut release `X.Y.Z`:
    were unreleased become the release's and `[Unreleased]` is empty. Then
    update the links at the end of the file: `[Unreleased]` compares the new
    tag with `HEAD`, and a new `[X.Y.Z]` link compares the previous tag with
-   the new one. For 0.1.0, which has no previous tag, the links become:
+   the new one. For a first release, with no previous tag, the links are:
 
    ```text
    [Unreleased]: https://github.com/avitai/utilifex/compare/v0.1.0...HEAD

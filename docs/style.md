@@ -53,8 +53,8 @@ or `held`, and `held` without a `Held-Reason`. The helpers under
 
 ### Release status
 
-The toolkit is published in stages: a script that has not yet passed review
-stays in the repository, visible and marked as held, until it does. A held
+A script that is not ready to rely on stays in the repository, visible and
+marked as held. A held
 script's header says `Status: held` and gives a one-line `Held-Reason:`.
 `bin/new-script` writes `Status: held` with the reason
 `new: not yet reviewed`, so every new script starts held.

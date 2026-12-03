@@ -21,16 +21,17 @@ Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`. See
 [`docs/style.md`](../../docs/style.md#universal-cli-flags).
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `resource-alerter`, `bulk-user-provision`, `justfile-template-generator`. The reasons:
+These jobs are left to other categories or to existing tools:
 
-- **Resource alerting** is monitoring's job, not automation's.
+- **Resource alerting** is monitoring's job, not automation's: see the
+  [`monitoring`](../monitoring/README.md) category.
 - **Bulk user provisioning** is too platform-specific (`useradd` vs
-  `dscl` vs LDAP); a useful version would need a TOML schema and per-OS
-  backend, not something to ship in 200 lines of bash.
-- **`just`/`mise` template generation** is solved by the upstream
-  templates; a script here would only wrap `just --init` with no value-add.
+  `dscl` vs LDAP); a useful version needs a TOML schema and a backend
+  per OS, more than a short bash script holds.
+- **`just`/`mise` template generation** is what the upstream templates
+  do; a script here would only wrap `just --init` with no value-add.
 
 The four shipped here run on a stock Linux/macOS host, exercise the
 `utilifex` schema-v1 contract, and answer the four questions above.

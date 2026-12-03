@@ -63,7 +63,7 @@
 | `strace-summary.sh` | `gdb-attach.sh` | Use strace first to characterize *what* (file? socket? syscall?). Use gdb second to characterize *why*. |
 | `gdb-attach.sh` | `rr` (when available) | gdb tells you the current state; rr lets you ask why the process *got* to that state. |
 
-## Why there are no wrappers for `rr` / `bpftrace` / `perf` / `valgrind`
+## Why this category has no wrappers for `rr` / `bpftrace` / `perf` / `valgrind`
 
 - **`rr`**: requires kernel `perf_event_paranoid=1` (or root); the
   trace artifacts are large and binary; replay needs the original
@@ -73,8 +73,9 @@
 - **`bpftrace`**: the value is in the script *contents* (what probes
   to attach where), not in invocation. A wrapper would be superficial.
 - **`perf`**: the canonical workflow is `perf record` →
-  `flamegraph.pl`; both are already one-liners. A wrapper to glue
-  them would save very little.
+  `flamegraph.pl`, and it belongs to the performance category:
+  [`flamegraph-from-perf.sh`](../performance/flamegraph-from-perf.sh)
+  records perf samples and renders them as a flamegraph SVG.
 - **`valgrind` / `heaptrack`**: language-specific (C/C++); their
   output is already structured. Better to reference Brendan Gregg's
   guides than to wrap thinly.

@@ -25,19 +25,17 @@
 Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `service-dep-graph`, `cgroup-quota-enforcer`, `journal-cleaner`, `process-tree-snapshot`, `btop-config-bootstrap`. The reasons:
+These jobs are left to existing tools or to another category:
 
-- **`service-dep-graph`** would re-implement `systemctl
-  list-dependencies`; net new value is minimal.
-- **`cgroup-quota-enforcer`** is a root-only mutation tool. Use
+- **Graphing service dependencies** is what `systemctl
+  list-dependencies` does.
+- **Enforcing cgroup quotas** is a root-only mutation. Use
   `systemd-run --slice=…` directly; it needs no wrapper.
-- **`journal-cleaner`** is exactly what `journal-vacuum.sh` is:
-  renamed for clarity, plus the safety rails.
-- **`process-tree-snapshot`** overlaps with the development category's
-  [`gdb-attach.sh`](../development/gdb-attach.sh).
-- **`btop-config-bootstrap`** is config templating; low value.
+- **Snapshotting a process tree** overlaps with the development
+  category's [`gdb-attach.sh`](../development/gdb-attach.sh).
+- **Templating `btop` configuration** is of low value as a script.
 
 The four shipped here cover the **observable + verifiable** parts of
 systemd ops without adding mutable surface area.

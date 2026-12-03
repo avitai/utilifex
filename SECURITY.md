@@ -25,7 +25,7 @@ and disclosure is coordinated with the reporter once a fix or mitigation is
 available.
 
 Every script carries a release status in its header, `released` or `held`.
-A held script is one a review has not yet released: its known fault is
+A held script is one not ready to rely on: its known fault is
 stated in its header's `Held-Reason:` and in its category's index under
 "Held, not yet released", and it says so whenever it runs. That documented
 fault is not a vulnerability report. A way to make a released script lose

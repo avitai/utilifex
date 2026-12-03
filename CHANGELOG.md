@@ -195,10 +195,10 @@ states each of them in full.
 
 ### Held, not yet released
 
-A held script is in the repository and tested, but a review found a fault
-in it that input a user can supply can reach, named below and in its
-header. It says so on the first line of its `--help` and once on every run,
-and `bin/install.sh` installs it only when given `--include-held`.
+A held script is in the repository and tested, but has a known fault that
+input a user can supply can reach, named below and in its header. It says
+so on the first line of its `--help` and once on every run, and
+`bin/install.sh` installs it only when given `--include-held`.
 
 - `automation/cron-doctor.sh` (audit crontabs): only the first word of a
   command is judged, so a missing or world-writable script run through an
