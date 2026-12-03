@@ -4,17 +4,25 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import click
 import typer
 
 from utilifex.cli import ShowVersion
-from utilifex.job import admission, ledger, locks
-from utilifex.job.errors import NOT_QUIET, TOOL_FAILED, JobToolError, NotQuietError
+from utilifex.job import admission, display, holders, ledger, locks, why
+from utilifex.job.errors import (
+    NOT_QUIET,
+    TOOL_FAILED,
+    JobToolError,
+    LockWaitExpiredError,
+    NotQuietError,
+)
 from utilifex.job.memory import parse_memory
 from utilifex.job.runner import Outcome, Runner, inside, select_runner
 from utilifex.job.sizing import sized_memory, supporting_records
+from utilifex.job.status import Readings, snapshot
 
 app = typer.Typer(
     name="utilifex-job",
@@ -130,8 +138,12 @@ def run(label: Label, command: Command, memory: Memory = None) -> None:
         admission.enter(directory, entry, machine, reserve=reserve)
     else:
         admission.admit(directory, entry, _say, machine, reserve=reserve)
+    marker = holders.PlaceRecord(directory, entry)
     try:
-        hold = locks.hold_shared_nested(directory) if outer else locks.hold_shared(directory, _say)
+        if outer:
+            hold = locks.hold_shared_nested(directory, marker)
+        else:
+            hold = locks.hold_shared(directory, marker, lambda lock: _waiting_at(directory, lock))
         try:
             outcome = _run_recorded(runner, label, command, limit, "run")
         finally:
@@ -139,6 +151,23 @@ def run(label: Label, command: Command, memory: Memory = None) -> None:
     finally:
         admission.leave(directory, entry)
     _finish(outcome)
+
+
+def _waiting_at(directory: Path, lock: str) -> None:
+    """Say who holds the lock a heavy job waits at."""
+    _say(why.lock_wait(lock, holders.standings(directory), os.getpid()))
+
+
+def _refused(directory: Path, expired: LockWaitExpiredError) -> NotQuietError:
+    """The refusal of a measurement whose wait ran out, naming what held the machine."""
+    try:
+        explained = why.refusal(expired, snapshot(directory, Readings.this()), os.getpid())
+    except JobToolError as error:
+        # Exit 75 stands: the machine was not quiet whether or not the rest could be read.
+        explained = (
+            f"{expired}; what held it could not be read: {error}\n{admission.STATUS_POINTER}"
+        )
+    return NotQuietError(explained)
 
 
 @app.command(context_settings=_SETTINGS)
@@ -161,14 +190,17 @@ def measure(
     directory = locks.state_dir()
     entry = admission.Entry.for_process(os.getpid(), label=label, memory=limit, kind="measure")
     machine = admission.Machine.this()
-    hold = locks.hold_exclusive(directory, wait)
+    try:
+        hold = locks.hold_exclusive(directory, wait, holders.PlaceRecord(directory, entry))
+    except LockWaitExpiredError as expired:
+        raise _refused(directory, expired) from expired
     try:
         admission.enter(directory, entry, machine, reserve=admission.reserve_bytes(machine.total))
         listed = runner.listed_jobs()
         if listed:
             raise NotQuietError(
                 "job scopes are listed while the lock is free (a job that skipped the tool, or"
-                f" one whose tool was killed): {' '.join(listed)}"
+                f" one whose tool was killed): {' '.join(listed)}\n{admission.STATUS_POINTER}"
             )
         _say(f"quiet window held after {hold.waited_seconds:.0f} s of waiting")
         outcome = _run_recorded(runner, label, command, limit, "measure")
@@ -178,13 +210,28 @@ def measure(
     _finish(outcome)
 
 
+@app.command(name="status")
+def status(
+    json_output: Annotated[
+        bool,
+        typer.Option("--json", help="Print one JSON document with exact byte counts."),
+    ] = False,
+) -> None:
+    """Show what runs, what waits and why. Takes no lock and changes nothing."""
+    report = snapshot(locks.state_path(), Readings.this())
+    print(display.as_json(report) if json_output else display.as_table(report))
+
+
 def main() -> NoReturn:
     """Run the command line, mapping every failure of the tool itself to its reserved status."""
     try:
         # Outside standalone mode a `typer.Exit` comes back as the returned status.
         status = app(standalone_mode=False)
     except NotQuietError as error:
-        _say(f"not quiet: {error}")
+        first, *rest = str(error).splitlines() or [""]
+        _say(f"not quiet: {first}")
+        for line in rest:
+            _say(line)
         sys.exit(NOT_QUIET)
     except JobToolError as error:
         _say(str(error))

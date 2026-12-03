@@ -54,6 +54,27 @@ def scopes(pattern: str) -> list[str]:
     return [line.split()[0] for line in listed.stdout.splitlines() if line.strip()]
 
 
+def cgroup_node(
+    directory: Path,
+    *,
+    limit: str = "max",
+    high: str = "max",
+    anon: int = 0,
+    delegates: bool = False,
+) -> Path:
+    """Make one cgroup directory with the files the tool reads, as the kernel lays them out."""
+    directory.mkdir(parents=True, exist_ok=True)
+    files = {
+        "memory.max": f"{limit}\n",
+        "memory.high": f"{high}\n",
+        "memory.stat": f"anon {anon}\nfile 1048576\nkernel 4096\n",
+        "cgroup.subtree_control": "cpu memory pids\n" if delegates else "\n",
+    }
+    for name, text in files.items():
+        (directory / name).write_text(text, encoding="utf-8")
+    return directory
+
+
 def wait_until(condition: Callable[[], bool], what: str) -> None:
     """Poll `condition` a bounded number of times; fail naming `what` if it never holds."""
     for _ in range(_WAIT_STEPS):

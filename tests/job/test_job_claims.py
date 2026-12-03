@@ -32,33 +32,13 @@ from utilifex.job.claims import CGROUP_ROOT_VARIABLE, Claim, capped_units, user_
 from utilifex.job.errors import JobToolError
 
 from .support import UNIT_PREFIX, Bench, linux_only, systemctl, wait_until
+from .support import cgroup_node as _node
 
 GIB = 2**30
 MIB = 2**20
 JOB_SCOPE = "pre-my_repo-20261203T120000-4242.scope"
 # Holds a few MiB of touched memory until it is stopped.
 HOLD_MEMORY = "x = b'x' * (8 * 2**20); import signal; signal.pause()"
-
-
-def _node(
-    directory: Path,
-    *,
-    limit: str = "max",
-    high: str = "max",
-    anon: int = 0,
-    delegates: bool = False,
-) -> Path:
-    """Make one cgroup directory with the files the reader reads."""
-    directory.mkdir(parents=True, exist_ok=True)
-    files = {
-        "memory.max": f"{limit}\n",
-        "memory.high": f"{high}\n",
-        "memory.stat": f"anon {anon}\nfile 1048576\nkernel 4096\n",
-        "cgroup.subtree_control": "cpu memory pids\n" if delegates else "\n",
-    }
-    for name, text in files.items():
-        (directory / name).write_text(text, encoding="utf-8")
-    return directory
 
 
 @pytest.fixture

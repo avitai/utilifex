@@ -16,6 +16,7 @@ from utilifex.job.admission import (
     leave,
     reserve_bytes,
     running,
+    take_ticket,
     unclaimed_need,
 )
 from utilifex.job.claims import Claim
@@ -105,6 +106,65 @@ def test_a_job_waits_while_capped_units_may_still_claim_what_it_needs(tmp_path: 
     assert "svc.service cap 4.0G anon 1.0G" in said[0]
 
 
+def test_a_waiting_job_says_why_again_only_when_its_reason_changes(tmp_path: Path) -> None:
+    said: list[str] = []
+    naps: list[float] = []
+    one = Claim(name="one.service", cap=4 * GIB, anon=GIB, unclaimed=3 * GIB)
+    two = Claim(name="two.service", cap=2 * GIB, anon=0, unclaimed=2 * GIB)
+    # Polls 1 and 2 wait on one unit as memory moves, 3 and 4 on two units, then it fits.
+    readings = iter([[one], [one], [one, two], [one, two], []])
+    available = iter([12 * GIB, 11 * GIB, 12 * GIB, 13 * GIB, 40 * GIB])
+    machine = Machine(
+        total=64 * GIB,
+        available=lambda: next(available),
+        resident=lambda _pid: 0,
+        capped=lambda: next(readings),
+    )
+
+    admit(
+        tmp_path, _entry("waits", 6 * GIB), said.append, machine, reserve=8 * GIB, nap=naps.append
+    )
+
+    assert len(naps) == 4
+    assert len(said) == 2
+    first, second = said
+    # The same facts `utilifex-job status` prints: need, available, shortfall, the units.
+    assert "needs 17.0G" in first
+    assert "12.0G available, 5.0G short" in first
+    assert "one.service cap 4.0G anon 1.0G" in first
+    assert "two.service" not in first
+    assert "needs 19.0G" in second
+    assert "two.service cap 2.0G anon 0M" in second
+    assert all("see `utilifex-job status`" in line for line in said)
+
+
+def test_a_job_behind_earlier_ones_names_them_and_says_so_again_as_they_start(
+    tmp_path: Path,
+) -> None:
+    earlier = [
+        Entry.for_process(os.getpid(), label=label, memory=GIB, kind="run")
+        for label in ("first", "second")
+    ]
+    tickets = [take_ticket(tmp_path, entry) for entry in earlier]
+    naps: list[float] = []
+
+    def nap(seconds: float) -> None:
+        naps.append(seconds)
+        # Each earlier job starts after two polls.
+        if len(naps) % 2 == 0:
+            tickets.pop(0).unlink()
+
+    said: list[str] = []
+    admit(tmp_path, _entry("later", GIB), said.append, _machine([40 * GIB]), reserve=GIB, nap=nap)
+
+    assert len(naps) == 4
+    assert said == [
+        "waiting for memory behind 2 jobs that arrived first: first, second;"
+        " see `utilifex-job status`",
+        "waiting for memory behind 1 job that arrived first: second; see `utilifex-job status`",
+    ]
+
+
 def test_a_job_larger_than_the_machine_is_refused(tmp_path: Path) -> None:
     machine = _machine([60 * GIB], total=64 * GIB)
 
@@ -137,10 +197,26 @@ def test_a_job_whose_tool_died_no_longer_counts(tmp_path: Path) -> None:
     assert [entry.label for entry in running(tmp_path)] == ["live"]
 
 
+def test_a_ticket_whose_process_id_was_reused_does_not_hold_a_job_back(tmp_path: Path) -> None:
+    # The id is this live process's, the start time is not: the ticket's tool is gone.
+    stale = Entry(pid=os.getpid(), created=0.0, label="gone", memory=GIB, kind="run")
+    (tmp_path / "waiting").mkdir()
+    ticket = tmp_path / "waiting" / f"000000000000000001-{os.getpid()}"
+    ticket.write_text(stale.to_json())
+    said: list[str] = []
+
+    admit(tmp_path, _entry("now", GIB), said.append, _machine([40 * GIB]), reserve=GIB)
+
+    assert said == []
+    assert not ticket.exists()
+
+
 def test_a_later_job_waits_behind_an_earlier_one_even_if_it_would_fit(tmp_path: Path) -> None:
     # An earlier job is waiting: its ticket is older and its tool (this process) is alive.
     (tmp_path / "waiting").mkdir()
-    (tmp_path / "waiting" / f"000000000000000001-{os.getpid()}").touch()
+    (tmp_path / "waiting" / f"000000000000000001-{os.getpid()}").write_text(
+        _entry("earlier", GIB).to_json()
+    )
     naps: list[float] = []
 
     def nap(seconds: float) -> None:
