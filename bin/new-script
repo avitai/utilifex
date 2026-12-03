@@ -1,0 +1,490 @@
+#!/usr/bin/env bash
+#
+# new-script: scaffold a new script under scripts/<category>/<name> with the
+#              `utilifex` standardized header and lib/ wiring.
+#
+# Usage:
+#   new-script <category> <name> [--bash | --python] [--purpose "..."]
+#                                [--tags tag1,tag2] [--os linux|darwin|both]
+#
+# Example:
+#   bin/new-script git nuke-merged-branches --bash --purpose "delete merged branches"
+#
+# The name is one word of kebab-case and the category one of the directories under scripts/, so
+# the file is always written at --root/scripts/<category>/<name>, never elsewhere. It is written
+# whole or not at all through lib/bash/files.sh, which refuses a target that is a symbolic link
+# (dangling or not, with --force or without): the generated script never lands where a link
+# points.
+#
+set -Eeuo pipefail
+
+# The directories by parameter expansion: no command runs before the library loads.
+SCRIPT_DIR=.
+[[ ${BASH_SOURCE[0]} != */* ]] || SCRIPT_DIR="${BASH_SOURCE[0]%/*}/"
+[[ $SCRIPT_DIR == /* ]] || SCRIPT_DIR="./$SCRIPT_DIR"
+SCRIPT_DIR="$(cd -- "$SCRIPT_DIR" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+LIB_BASH="$REPO_ROOT/lib/bash"
+
+# shellcheck source=../lib/bash/portable.sh
+. "$LIB_BASH/portable.sh"
+# shellcheck source=../lib/bash/log.sh
+. "$LIB_BASH/log.sh"
+# shellcheck source=../lib/bash/traps.sh
+. "$LIB_BASH/traps.sh"
+# shellcheck source=../lib/bash/dryrun.sh
+. "$LIB_BASH/dryrun.sh"
+# shellcheck source=../lib/bash/files.sh
+. "$LIB_BASH/files.sh"
+# shellcheck source=../lib/bash/args.sh
+. "$LIB_BASH/args.sh"
+
+# The name --version prints: the file's name, as every shell script prints its own.
+# shellcheck disable=SC2034 # read by args_print_version in lib/bash/args.sh
+SCRIPT_NAME="${BASH_SOURCE[0]##*/}"
+
+VALID_CATEGORIES=(
+  automation backup database development docker file-transfer
+  git monitoring networking performance security system text-processing
+)
+
+usage() {
+  cat << 'EOF'
+new-script: scaffold a script with the standardized header + lib/ wiring.
+
+Usage:
+  new-script <category> <name> [OPTIONS]
+
+Required:
+  category    one of: automation, backup, database, development, docker,
+                      file-transfer, git, monitoring, networking,
+                      performance, security, system, text-processing
+  name        kebab-case basename (no extension; will be added)
+
+Options:
+  --bash               generate a bash script (.sh); the default
+  --python             generate a Python script (.py, uses utilifex.cli)
+  --purpose "TEXT"     one-line purpose for the header
+  --tags tag1,tag2     comma-separated tags
+  --os VALUE           linux | darwin | both (default: both)
+  --root DIR           write under DIR/scripts/<category>/ in place of this clone
+  -f, --force          overwrite if the target already exists (never a symbolic link)
+  -n, --dry-run        name the file it would write; write nothing
+  --version            print the version and exit
+  -h, --help           show this and exit
+
+  The name is kebab-case: lowercase letters and digits in words joined by "-".
+  The purpose and the tags may not hold a quote, a backslash, "$", a backquote
+  or a control character: they are written into the generated code.
+
+Prerequisites:
+  bash 4.3 or later, for this generator and the scripts it writes: lib/bash
+  refuses an older one (on macOS: brew install bash). The development
+  prerequisites are one list: run `make setup-check` first, which reports
+  what this machine lacks and how to install it. A test of the new script
+  that drives one names it (`@pytest.mark.requires`), and never skips for
+  want of it (docs/development/contributing.md).
+
+Result:
+  scripts/<category>/<name>.{sh,py}  with header + lib/ wiring + executable bit.
+  The script starts held, "Status: held" with "Held-Reason: new: not yet
+  reviewed": it is not installed by default and says it is held when run,
+  until a review releases it (docs/development/contributing.md).
+EOF
+}
+
+LANG_KIND="bash"
+PURPOSE="<one-line description>"
+TAGS=""
+OS_VALUE="both"
+FORCE=0
+ROOT="$REPO_ROOT"
+CATEGORY=""
+NAME=""
+
+# need_value OPTION ARGC: exit 2 naming OPTION when it was given without its value.
+need_value() {
+  (($2 >= 2)) || {
+    printf '[ERROR] option %s requires a value\n' "$1" >&2
+    exit 2
+  }
+}
+
+# take_operand WORD: the category, then the name; a third is an error.
+take_operand() {
+  if [[ -z $CATEGORY ]]; then
+    CATEGORY="$1"
+  elif [[ -z $NAME ]]; then
+    NAME="$1"
+  else
+    printf '[ERROR] unexpected positional arg: %s\n' "$1" >&2
+    exit 2
+  fi
+}
+
+dry_run_validate
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --version)
+      args_print_version
+      exit 0
+      ;;
+    --bash)
+      LANG_KIND="bash"
+      shift
+      ;;
+    --python)
+      LANG_KIND="python"
+      shift
+      ;;
+    --purpose | --tags | --os | --root)
+      need_value "$1" "$#"
+      case "$1" in
+        --purpose) PURPOSE="$2" ;;
+        --tags) TAGS="$2" ;;
+        --os) OS_VALUE="$2" ;;
+        --root) ROOT="$2" ;;
+      esac
+      shift 2
+      ;;
+    --root=*)
+      ROOT="${1#*=}"
+      shift
+      ;;
+    -f | --force)
+      FORCE=1
+      shift
+      ;;
+    -n | --dry-run)
+      # shellcheck disable=SC2034 # read by would_run in lib/bash/dryrun.sh
+      DRY_RUN=1
+      shift
+      ;;
+    --)
+      shift
+      while [[ $# -gt 0 ]]; do
+        take_operand "$1"
+        shift
+      done
+      ;;
+    -*)
+      printf '[ERROR] unknown option: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+    *)
+      take_operand "$1"
+      shift
+      ;;
+  esac
+done
+
+[[ -n $CATEGORY ]] || {
+  usage >&2
+  exit 2
+}
+[[ -n $NAME ]] || {
+  usage >&2
+  exit 2
+}
+
+# Validate category.
+ok=0
+for c in "${VALID_CATEGORIES[@]}"; do
+  [[ $c == "$CATEGORY" ]] && {
+    ok=1
+    break
+  }
+done
+if [[ $ok -eq 0 ]]; then
+  printf '[ERROR] unknown category: %s\n' "$CATEGORY" >&2
+  printf '        valid: %s\n' "${VALID_CATEGORIES[*]}" >&2
+  exit 2
+fi
+# One word of kebab-case, as the help says: never "/", "..", or a leading "-".
+if [[ ! $NAME =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+  printf '[ERROR] the name must be kebab-case (lowercase letters and digits, words joined by "-"): %s\n' \
+    "$NAME" >&2
+  exit 2
+fi
+case "$OS_VALUE" in
+  linux | darwin | both) ;;
+  *)
+    printf '[ERROR] --os must be linux, darwin or both: %s\n' "$OS_VALUE" >&2
+    exit 2
+    ;;
+esac
+# The purpose and the tags are written into the generated code: into a heredoc the generated
+# usage() expands and into a Python string. A character either would read as code is refused.
+for field in "--purpose:$PURPOSE" "--tags:$TAGS"; do
+  if [[ ${field#*:} == *[\"\\\$\`[:cntrl:]]* ]]; then
+    printf '[ERROR] %s may not hold a quote, a backslash, "$", a backquote or a control character\n' \
+      "${field%%:*}" >&2
+    exit 2
+  fi
+done
+[[ -n $ROOT ]] || {
+  printf '[ERROR] --root may not be empty\n' >&2
+  exit 2
+}
+
+EXT=".sh"
+[[ $LANG_KIND == "python" ]] && EXT=".py"
+
+DIR="$ROOT/scripts/$CATEGORY"
+TARGET="$DIR/$NAME$EXT"
+
+if [[ -L $TARGET ]]; then
+  printf '[ERROR] refusing to write %s: it is a symbolic link\n' "$TARGET" >&2
+  exit 2
+fi
+if [[ -e $TARGET && $FORCE -ne 1 ]]; then
+  printf '[ERROR] target exists (use -f/--force to overwrite): %s\n' "$TARGET" >&2
+  exit 2
+fi
+
+write_bash_script() {
+  cat > "$OUT" << EOF
+#!/usr/bin/env bash
+#
+# Purpose: $PURPOSE
+# Tags: ${TAGS:-$CATEGORY}
+# Deps-Required:
+# Deps-Optional:
+# OS: $OS_VALUE
+# Status: held
+# Held-Reason: new: not yet reviewed
+#
+# Description:
+#   <Multi-line description of what this solves and what it leaves alone.
+#    Reference the relevant guide under docs/ for context.>
+#
+# Examples:
+#   ./$NAME$EXT -h
+#   ./$NAME$EXT --dry-run --json-report=/tmp/report.json
+#
+set -Eeuo pipefail
+
+# The script's own directory and name by parameter expansion: no command runs before the
+# library loads, so a system without coreutils on PATH meets the library's own message.
+SCRIPT_DIR=.
+[[ \${BASH_SOURCE[0]} != */* ]] || SCRIPT_DIR="\${BASH_SOURCE[0]%/*}/"
+[[ \$SCRIPT_DIR == /* ]] || SCRIPT_DIR="./\$SCRIPT_DIR"
+SCRIPT_DIR="\$(cd -- "\$SCRIPT_DIR" && pwd)"
+SCRIPT_NAME="\${0##*/}"
+SCRIPT_NAME="\${SCRIPT_NAME%.sh}"
+
+# Locate lib/bash/ relative to this script.
+LIB_BASH="\${UTILIFEX_LIB_BASH:-}"
+if [[ -z \$LIB_BASH ]]; then
+  d="\$SCRIPT_DIR"
+  while [[ -n \$d && \$d != "/" ]]; do
+    if [[ -d "\$d/lib/bash" ]]; then
+      LIB_BASH="\$d/lib/bash"
+      break
+    fi
+    d="\${d%/*}"
+  done
+fi
+[[ -d \$LIB_BASH ]] || {
+  printf '[ERROR] cannot locate lib/bash/; set UTILIFEX_LIB_BASH\n' >&2
+  exit 2
+}
+
+# shellcheck source=/dev/null
+. "\$LIB_BASH/portable.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/log.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/traps.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/dryrun.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/json.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/args.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/targets.sh"
+# shellcheck source=/dev/null
+. "\$LIB_BASH/files.sh"
+
+usage() {
+  cat <<USAGE
+\$SCRIPT_NAME: $PURPOSE
+
+Usage:
+  \$SCRIPT_NAME [OPTIONS] <required-arg>
+
+Universal options, anywhere before --:
+  -h, --help                Show this help and exit
+      --version             Print version and exit
+  -n, --dry-run             Print what would run; do not change anything
+      --json-report=PATH    Emit a machine-readable JSON report to PATH
+      --log-level=LEVEL     DEBUG | INFO (default) | WARN | ERROR
+
+Script-specific options:
+  <add yours here>
+USAGE
+}
+
+# Every option of this script that takes its value as the next word, so that args_parse_common
+# never reads that value as a universal flag (\`--example -h\` is an --example of "-h"). A
+# universal flag is recognised anywhere before \`--\`, among the operands too. A script whose
+# operands are a command line to run adds args_stop_at_first_operand, so the flags stop there.
+args_value_options
+
+main() {
+  args_parse_common "\$@"
+  set -- "\${ARGS_REMAINING[@]+"\${ARGS_REMAINING[@]}"}"
+  while [[ \$# -gt 0 ]]; do
+    case "\$1" in
+      # A value-taking option is named to args_value_options, checks for its value before
+      # reading it, and checks a number before any arithmetic reads it (require_integer,
+      # require_number):
+      #   --example)
+      #     require_value "\$@"
+      #     require_integer --example "\$2" 1
+      #     EXAMPLE="\$2"
+      #     shift 2
+      #     ;;
+      # An operand, wherever it stands, and \`--\` with the operands after it:
+      #   --) shift; OPERANDS+=("\$@"); break ;;
+      #   *) OPERANDS+=("\$1"); shift ;;
+      *) die "unknown argument: \$1" ;;
+    esac
+  done
+
+  trap_init
+  log_init "\$SCRIPT_NAME"
+  report_init "\$SCRIPT_NAME" "$CATEGORY"
+
+  dry_run_banner
+  note "starting \$SCRIPT_NAME"
+
+  # ---- script-specific work goes here ----
+  # When the job cannot be done: fail "what could not be done" [STATUS]
+  # When one item of several cannot be done: record_error "what"; finish; exit 2.
+  # Files under a directory: collect_files FILES ERRORS DIR -type f -name '*.conf'
+  # An output written whole or not at all: output_begin tmp OUT; ... >"\$tmp"; output_commit "\$tmp" OUT
+  # An output written only at the end: output_check OUT || fail "..." here, before any work
+  # A path handed to a command that has no "--" (find): path_operand p "\$PATH_ARG"; find "\$p" ...
+  # A dry run changes nothing: every command that changes state goes through xrun
+  # A temporary file removed however the run ends: tmp="\$(mktemp)"; cleanup_push rm -f -- "\$tmp"
+
+  report_finalize success 0
+  if [[ -n \$JSON_REPORT_PATH ]]; then
+    report_emit "\$JSON_REPORT_PATH"
+    note "wrote report to \$JSON_REPORT_PATH"
+  fi
+}
+
+main "\$@"
+EOF
+}
+
+write_python_script() {
+  cat > "$OUT" << EOF
+#!/usr/bin/env python3
+"""Purpose: $PURPOSE.
+
+Tags: ${TAGS:-$CATEGORY}
+Deps-Required:
+Deps-Optional:
+OS: $OS_VALUE
+Status: held
+Held-Reason: new: not yet reviewed
+"""
+
+from __future__ import annotations
+
+import typer
+
+from utilifex.cli import (
+    DryRun,
+    JsonReport,
+    LogLevel,
+    ShowVersion,
+    build_app,
+    finalize_report,
+    get_context,
+    prepare_context,
+)
+from utilifex.log import get_logger
+from utilifex.report import Report
+
+logger = get_logger(__name__)
+
+app = build_app(name="$NAME", category="$CATEGORY", help_text="$PURPOSE")
+
+
+@app.callback(invoke_without_command=True)
+def main(  # pyright: ignore[reportUnusedFunction] -- Typer registers it through the decorator
+    ctx: typer.Context,
+    # Script-specific options go first; the universal ones stay last.
+    dry_run: DryRun = False,
+    json_report: JsonReport = None,
+    log_level: LogLevel = "INFO",
+    show_version: ShowVersion = False,
+) -> None:
+    """$PURPOSE."""
+    del show_version
+    prepare_context(
+        ctx,
+        name="$NAME",
+        category="$CATEGORY",
+        dry_run=dry_run,
+        json_report=json_report,
+        log_level=log_level,
+    )
+    cli = get_context(ctx)
+    report = Report.start("$NAME", "$CATEGORY")
+    if cli.dry_run:
+        logger.info("dry run: nothing changed")
+        finalize_report(report, "dry-run", 0, json_report=cli.json_report)
+        return
+
+    # ---- script-specific work goes here ----
+    # When the job cannot be done, import fail from utilifex.cli and end with:
+    #     fail(report, "what could not be done", json_report=cli.json_report)
+    # When one item of several cannot be done, record_error(report, "what") from
+    # utilifex.cli, finish the rest, and end with exit status 2.
+    # An output written whole or not at all: utilifex.files.replace_on_success(path); one
+    # written only at the end is checked first, utilifex.files.check_destination(path).
+    # HUP, INT and TERM end the run with 130 and an escaping exception with 2 (ScriptApp).
+
+    finalize_report(report, "success", 0, json_report=cli.json_report)
+
+
+if __name__ == "__main__":
+    app()
+EOF
+}
+
+if would_run; then
+  printf 'DRY-RUN: would write %s\n' "$TARGET"
+  exit 0
+fi
+
+trap_init
+mkdir -p -- "$DIR"
+output_begin OUT "$TARGET" || exit 2
+if [[ $LANG_KIND == "python" ]]; then
+  write_python_script
+else
+  write_bash_script
+fi
+# BSD chmod reads no option after the mode, so `--` there is a file: path_operand guards it.
+path_operand OUT_OPERAND "$OUT"
+chmod +x "$OUT_OPERAND"
+output_commit "$OUT" "$TARGET" || exit 2
+
+printf 'Created %s\n' "$TARGET"
+printf '  category: %s\n' "$CATEGORY"
+printf '  language: %s\n' "$LANG_KIND"
+printf '  purpose:  %s\n' "$PURPOSE"
+[[ -z $TAGS ]] || printf '  tags:     %s\n' "$TAGS"
+printf '\nNext: edit the script, fill in Deps-Required, then add tests under tests/scripts/%s/.\n' "$CATEGORY"

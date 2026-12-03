@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""threat-model-check: assert script-level invariants from threat-model.md.
+
+The threat model claims every script in `scripts/` follows a fixed set
+of conventions:
+
+* Standardized header (Purpose, Tags, OS, ...), with a release status: ``Status: released``,
+  or ``Status: held`` and a ``Held-Reason:``.
+* Bash scripts: shebang, ``set -Eeuo pipefail``, source the lib helpers,
+  call ``args_parse_common`` / ``log_init`` / ``trap_init``.
+* Python scripts: import from ``utilifex.cli`` (the universal-flag base),
+  call ``prepare_context`` and ``finalize_report``.
+
+These invariants are what the rest of the threat model *depends on*:
+they're how every script gets ``--dry-run``, INT/TERM cleanup, JSON
+report emission, and consistent log levels for free. A script that
+quietly skips them silently regresses the threat model.
+
+This linter walks ``scripts/`` and exits non-zero if any invariant is
+broken. Wired into CI via ``.github/workflows/threat-model-check.yml``.
+
+Usage:
+    threat-model-check                  # check every script under scripts/
+    threat-model-check --json-report=PATH
+    threat-model-check --paths scripts/security  # check a subset
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Annotated
+
+# The clone's interpreter, before anything outside the standard library is imported.
+from _clone_interpreter import use_clone_interpreter
+
+use_clone_interpreter()
+
+import typer
+
+from utilifex.cli import ShowVersion
+from utilifex.headers import parse_header, status_problems
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_ROOT = REPO_ROOT / "scripts"
+
+# Scripts in this allowlist are exempted from one or more invariants
+# with an explicit reason. Each entry is (relative-path, rule-prefix,
+# reason). Adding to this list is itself a threat-model concession:
+# do it only with a follow-up ticket and a written justification.
+ALLOWLIST: tuple[tuple[str, str, str], ...] = ()
+
+REQUIRED_HEADER_FIELDS = ("Purpose", "Tags", "OS")
+
+BASH_SHEBANG = "#!/usr/bin/env bash"
+PYTHON_SHEBANG_PREFIX = "#!/usr/bin/env python3"
+
+BASH_REQUIRED_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("set -Eeuo pipefail", "missing 'set -Eeuo pipefail'"),
+    ("lib/bash", "does not source lib/bash/ helpers"),
+    ("args_parse_common", "does not call args_parse_common (universal flags)"),
+    ("log_init", "does not call log_init"),
+    ("trap_init", "does not call trap_init (INT/TERM handling)"),
+)
+
+PYTHON_REQUIRED_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("from utilifex.cli import", "does not import from utilifex.cli"),
+    ("prepare_context", "does not call prepare_context"),
+    ("finalize_report", "does not call finalize_report"),
+)
+
+
+def _rel(path: Path) -> str:
+    """Best-effort REPO_ROOT-relative path, falling back to absolute.
+
+    Tests sometimes feed paths under ``tmp_path`` which is outside
+    REPO_ROOT; in that case ``relative_to`` raises and we just emit
+    the absolute path.
+    """
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
+@dataclass(frozen=True)
+class Finding:
+    """A single invariant violation."""
+
+    path: Path
+    rule: str
+    message: str
+
+    def to_dict(self) -> dict[str, str]:
+        """Return the JSON-serializable form used in the report file."""
+        return {"path": _rel(self.path), "rule": self.rule, "message": self.message}
+
+
+@dataclass
+class Report:
+    """Run-level summary."""
+
+    checked: int = 0
+    findings: list[Finding] = field(default_factory=list[Finding])
+    allowlisted: list[Finding] = field(default_factory=list[Finding])
+
+    def add(self, finding: Finding) -> None:
+        """Record a finding, routing it through the allowlist."""
+        rel = _rel(finding.path)
+        for path_glob, rule_prefix, _reason in ALLOWLIST:
+            if rel == path_glob and finding.rule.startswith(rule_prefix):
+                self.allowlisted.append(finding)
+                return
+        self.findings.append(finding)
+
+    @property
+    def ok(self) -> bool:
+        """``True`` iff every script passed all non-allowlisted invariants."""
+        return not self.findings
+
+
+def iter_scripts(paths: Iterable[Path]) -> Iterable[Path]:
+    """Yield every ``*.sh`` / ``*.py`` script under the given roots."""
+    for root in paths:
+        if not root.exists():
+            continue
+        if root.is_file():
+            if root.suffix in (".sh", ".py"):
+                yield root
+            continue
+        for ext in ("*.sh", "*.py"):
+            yield from sorted(root.rglob(ext))
+
+
+def check_header(path: Path, text: str, report: Report) -> None:
+    """Verify every required header field is present and non-empty."""
+    del text
+    fields = parse_header(path)
+    for required in REQUIRED_HEADER_FIELDS:
+        if required not in fields or not fields[required].strip():
+            report.add(
+                Finding(
+                    path=path,
+                    rule="HEADER-MISSING-FIELD",
+                    message=f"missing or empty header field: {required}",
+                )
+            )
+    for problem in status_problems(fields):
+        report.add(Finding(path=path, rule="HEADER-STATUS", message=problem))
+
+
+def check_bash(path: Path, text: str, report: Report) -> None:
+    """Verify a bash script's shebang and required helper imports."""
+    if not text.startswith(BASH_SHEBANG):
+        report.add(
+            Finding(
+                path=path,
+                rule="BASH-SHEBANG",
+                message=f"first line is not '{BASH_SHEBANG}'",
+            )
+        )
+    for needle, message in BASH_REQUIRED_PATTERNS:
+        if needle not in text:
+            report.add(Finding(path=path, rule="BASH-INVARIANT", message=message))
+
+
+def check_python(path: Path, text: str, report: Report) -> None:
+    """Verify a Python script's shebang and utilifex.cli wiring."""
+    first_line = text.splitlines()[0] if text else ""
+    if not first_line.startswith(PYTHON_SHEBANG_PREFIX):
+        report.add(
+            Finding(
+                path=path,
+                rule="PYTHON-SHEBANG",
+                message=f"first line is not '{PYTHON_SHEBANG_PREFIX}'",
+            )
+        )
+    for needle, message in PYTHON_REQUIRED_PATTERNS:
+        if needle not in text:
+            report.add(Finding(path=path, rule="PYTHON-INVARIANT", message=message))
+
+
+def check_one(path: Path, report: Report) -> None:
+    """Run every applicable invariant check against ``path``."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        report.add(Finding(path=path, rule="UNREADABLE", message=f"cannot read: {exc}"))
+        return
+    report.checked += 1
+    check_header(path, text, report)
+    if path.suffix == ".sh":
+        check_bash(path, text, report)
+    elif path.suffix == ".py":
+        check_python(path, text, report)
+
+
+def render_report(report: Report) -> str:
+    """Format a Report as a human-readable summary block."""
+    lines: list[str] = []
+    suffix = (
+        f" ({len(report.allowlisted)} finding(s) suppressed by allowlist)"
+        if report.allowlisted
+        else ""
+    )
+    if report.ok:
+        lines.append(f"OK: {report.checked} scripts pass threat-model invariants.{suffix}")
+        return "\n".join(lines)
+    lines.append(
+        f"FAIL: {len(report.findings)} finding(s) across {report.checked} script(s):{suffix}"
+    )
+    grouped: dict[Path, list[Finding]] = {}
+    for finding in report.findings:
+        grouped.setdefault(finding.path, []).append(finding)
+    for path in sorted(grouped):
+        lines.append(f"\n  {_rel(path)}:")
+        for finding in grouped[path]:
+            lines.append(f"    [{finding.rule}] {finding.message}")
+    return "\n".join(lines)
+
+
+app = typer.Typer(
+    add_completion=False,
+    help="Enforce threat-model script invariants in CI.",
+    no_args_is_help=False,
+)
+
+
+@app.command()
+def main(
+    paths: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--paths",
+            help="Roots to scan. Defaults to scripts/ when unset.",
+        ),
+    ] = None,
+    json_report: Annotated[
+        Path | None,
+        typer.Option("--json-report", help="Write JSON report to PATH."),
+    ] = None,
+    version: ShowVersion = False,
+) -> None:
+    """Walk scripts/ and assert the threat-model invariants hold."""
+    roots: list[Path] = list(paths) if paths else [SCRIPTS_ROOT]
+    report = Report()
+    for script in iter_scripts(roots):
+        check_one(script, report)
+
+    text = render_report(report)
+    print(text)
+
+    if json_report is not None:
+        payload = {
+            "checked": report.checked,
+            "ok": report.ok,
+            "findings": [f.to_dict() for f in report.findings],
+        }
+        json_report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    sys.exit(0 if report.ok else 1)
+
+
+if __name__ == "__main__":
+    app()

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""find-script: search scripts by tag, category, OS, or free-text purpose.
+
+Parses the standardized header that `bin/new-script` emits at the top of
+every script (Purpose, Tags, OS, Deps-Required, Status, …) and
+filters across the catalogue. Each script is shown with its release status:
+released, or held with the reason.
+
+Usage:
+    find-script --tag git
+    find-script --category backup --os linux
+    find-script --query "snapshot"
+    find-script --tag security --json
+    find-script --status held
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+# The clone's interpreter, before anything outside the standard library is imported.
+from _clone_interpreter import use_clone_interpreter
+
+use_clone_interpreter()
+
+import typer
+
+from utilifex.cli import ShowVersion
+from utilifex.headers import STATUSES, Script, scripts
+from utilifex.portable import script_dir
+
+app = typer.Typer(
+    name="find-script",
+    help="Search scripts by tag/category/OS/purpose.",
+    add_completion=False,
+)
+
+
+def _matches(
+    entry: Script,
+    *,
+    tag: str | None,
+    category: str | None,
+    os_filter: str | None,
+    query: str | None,
+    status: str | None,
+) -> bool:
+    if status and entry.status != status:
+        return False
+    if tag and tag not in entry.tags:
+        return False
+    if category and entry.category != category:
+        return False
+    if os_filter and entry.os not in (os_filter, "both"):
+        return False
+    if query:
+        haystack = " ".join(
+            (entry.purpose, " ".join(entry.tags), str(entry.path)),
+        ).lower()
+        if query.lower() not in haystack:
+            return False
+    return True
+
+
+def _format_human(entries: list[Script], root: Path) -> str:
+    if not entries:
+        return "no matching scripts"
+    lines: list[str] = []
+    for entry in entries:
+        rel = entry.path.relative_to(root)
+        lines.append(f"{rel}")
+        if entry.purpose:
+            lines.append(f"    purpose: {entry.purpose}")
+        if entry.tags:
+            lines.append(f"    tags:    {', '.join(entry.tags)}")
+        if entry.os:
+            lines.append(f"    os:      {entry.os}")
+        if entry.is_held:
+            lines.append(f"    status:  held ({entry.held_reason or 'no reason given'})")
+        else:
+            lines.append(f"    status:  {entry.status}")
+    return "\n".join(lines)
+
+
+def _format_json(entries: list[Script], root: Path) -> str:
+    payload: list[dict[str, object]] = []
+    for entry in entries:
+        record: dict[str, object] = asdict(entry)
+        record["path"] = str(entry.path.relative_to(root))
+        record["tags"] = list(entry.tags)
+        record["deps_required"] = list(entry.deps_required)
+        record["deps_optional"] = list(entry.deps_optional)
+        payload.append(record)
+    return json.dumps(payload, indent=2)
+
+
+@app.command()
+def main(  # pyright: ignore[reportUnusedFunction] -- Typer calls this entry point
+    tag: str | None = typer.Option(None, "--tag", help="Filter by tag."),
+    category: str | None = typer.Option(None, "--category", help="Filter by category."),
+    os_filter: str | None = typer.Option(
+        None,
+        "--os",
+        help="Filter by OS (linux, darwin, both).",
+    ),
+    query: str | None = typer.Option(
+        None,
+        "--query",
+        "-q",
+        help="Free-text match against purpose/tags/path.",
+    ),
+    status: str | None = typer.Option(
+        None,
+        "--status",
+        help="Filter by release status (released, held).",
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Machine-readable JSON output."),
+    version: ShowVersion = False,
+) -> None:
+    """Search and print matching scripts."""
+    if status is not None and status not in STATUSES:
+        msg = f"{status!r} is not one of {', '.join(STATUSES)}"
+        raise typer.BadParameter(msg, param_hint="'--status'")
+    root = script_dir()
+    entries = scripts(root)
+    matched = [
+        e
+        for e in entries
+        if _matches(
+            e,
+            tag=tag,
+            category=category,
+            os_filter=os_filter,
+            query=query,
+            status=status,
+        )
+    ]
+    if json_output:
+        typer.echo(_format_json(matched, root))
+    else:
+        typer.echo(_format_human(matched, root))
+
+
+if __name__ == "__main__":
+    app()

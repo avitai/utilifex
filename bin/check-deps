@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""check-deps: report installed-vs-required system commands per script, or for development.
+
+Reads the commands each script names in its header (`Deps-Required`,
+`Deps-Optional`) and reports which are installed, for one script or all.
+
+With `--setup` (`make setup-check`) it checks the development prerequisites
+instead, the one list `utilifex.deps.DEVELOPMENT_PREREQUISITES` (bash 4.3 or
+later, bats 1.8.0 or later, ps or pkill, jq, git, make, uv and the tools the
+tests drive), and prints, for each one missing, the command that installs it
+on this platform: apt on Debian and Ubuntu, brew on macOS, apk on Alpine.
+`--suite` narrows it to what one test suite's tests drive, as a run of the
+whole bats suite checks before its first test.
+
+Usage:
+    check-deps                          report all scripts
+    check-deps file-transfer/ultra-copy.sh   filter to one script
+    check-deps --json                   machine-readable output
+    check-deps --setup [--platform P] [--suite pytest|bats]
+                                        the development prerequisites; exit 1 if one is missing
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Iterable
+
+# The clone's interpreter, before anything outside the standard library is imported.
+from _clone_interpreter import use_clone_interpreter
+
+use_clone_interpreter()
+
+import typer
+
+from utilifex.cli import ShowVersion
+from utilifex.deps import (
+    PLATFORMS,
+    REMEDY,
+    SUITES,
+    DepStatus,
+    check_deps,
+    detect_platform,
+    entries,
+    missing_required,
+    report,
+    setup_check,
+)
+
+app = typer.Typer(
+    name="check-deps",
+    help="Report installed-vs-required system commands per script.",
+    add_completion=False,
+)
+
+
+def _format_human(statuses: Iterable[DepStatus]) -> str:
+    rows = list(statuses)
+    if not rows:
+        return "No matching dependency rows."
+    lines: list[str] = []
+    by_script: dict[str, list[DepStatus]] = {}
+    for status in rows:
+        by_script.setdefault(status.entry.script, []).append(status)
+    for script, items in sorted(by_script.items()):
+        lines.append(f"\n[{script}]")
+        for status in items:
+            ok = "ok" if status.installed else "MISSING"
+            req = status.entry.requirement
+            mark = " " if status.installed or req == "optional" else "!"
+            lines.append(f"  {mark} {ok:<7}  {status.entry.dep:<20} ({req})")
+    return "\n".join(lines).lstrip("\n")
+
+
+def _format_json(statuses: Iterable[DepStatus]) -> str:
+    payload = [
+        {
+            "script": s.entry.script,
+            "dep": s.entry.dep,
+            "requirement": s.entry.requirement,
+            "installed": s.installed,
+        }
+        for s in statuses
+    ]
+    return json.dumps(payload, indent=2)
+
+
+def _setup(platform: str, suite: str | None) -> int:
+    """Print each development prerequisite's state; 1 when one is missing."""
+    which = f"the {suite} tests drive " if suite else ""
+    typer.echo(f"Development prerequisites {which}on {platform} (src/utilifex/deps.py):")
+    statuses = setup_check(platform, suite)
+    for status in statuses:
+        typer.echo("\n".join(report(status, platform)))
+    missing = sum(not status.ok for status in statuses)
+    if not missing:
+        typer.echo("nothing missing")
+        return 0
+    typer.echo(f"{missing} missing. {REMEDY}")
+    return 1
+
+
+@app.command()
+def main(  # pyright: ignore[reportUnusedFunction] -- Typer calls this entry point
+    script: str | None = typer.Argument(
+        None,
+        help="Filter to one script (e.g. file-transfer/ultra-copy.sh).",
+    ),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Machine-readable JSON output.",
+    ),
+    fail_on_missing: bool = typer.Option(
+        True,
+        "--fail-on-missing/--no-fail-on-missing",
+        help="Exit non-zero when any required dep is missing.",
+    ),
+    setup: bool = typer.Option(
+        False,
+        "--setup",
+        help="Check the development prerequisites (make setup-check) instead of the scripts'.",
+    ),
+    platform: str | None = typer.Option(
+        None,
+        "--platform",
+        help=f"With --setup, the platform to check for: {', '.join(PLATFORMS)} "
+        "(default: this one).",
+    ),
+    suite: str | None = typer.Option(
+        None,
+        "--suite",
+        help=f"With --setup, only what one test suite's tests drive: {', '.join(SUITES)} "
+        "(default: every prerequisite).",
+    ),
+    version: ShowVersion = False,
+) -> None:
+    """Report installed-vs-required system dependencies."""
+    if platform is not None and platform not in PLATFORMS:
+        msg = f"{platform!r} is not one of {', '.join(PLATFORMS)}"
+        raise typer.BadParameter(msg, param_hint="'--platform'")
+    if suite is not None and suite not in SUITES:
+        msg = f"{suite!r} is not one of {', '.join(SUITES)}"
+        raise typer.BadParameter(msg, param_hint="'--suite'")
+    if setup:
+        sys.exit(_setup(platform or detect_platform(), suite))
+    rows = entries()
+    statuses = list(check_deps(rows, script_filter=script))
+    if json_output:
+        typer.echo(_format_json(statuses))
+    else:
+        typer.echo(_format_human(statuses))
+    if fail_on_missing:
+        missing = missing_required(rows, script_filter=script)
+        if missing:
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    app()
