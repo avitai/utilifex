@@ -158,11 +158,14 @@ def test_a_job_behind_earlier_ones_names_them_and_says_so_again_as_they_start(
     admit(tmp_path, _entry("later", GIB), said.append, _machine([40 * GIB]), reserve=GIB, nap=nap)
 
     assert len(naps) == 4
-    assert said == [
+    behind_two = (
         "waiting for memory behind 2 jobs that arrived first: first, second;"
-        " see `utilifex-job status`",
-        "waiting for memory behind 1 job that arrived first: second; see `utilifex-job status`",
-    ]
+        " see `utilifex-job status`"
+    )
+    behind_one = (
+        "waiting for memory behind 1 job that arrived first: second; see `utilifex-job status`"
+    )
+    assert said == [behind_two, behind_one]
 
 
 def test_a_job_larger_than_the_machine_is_refused(tmp_path: Path) -> None:

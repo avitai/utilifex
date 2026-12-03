@@ -643,12 +643,18 @@ def test_a_refusal_at_the_machine_lock_names_the_running_work_and_the_foreign_un
 
     said = why.refusal(_expired("machine"), snap, self_pid=os.getpid()).splitlines()
 
-    assert said == [
+    first_line = (
         "the machine lock was still held after 60 s of waiting, by running work, 1 job of this"
-        " tool:",
-        "  gate: run, 6.0G declared, shared hold for 0:04:10",
+        " tool:"
+    )
+    unit_line = (
         "  svc.service: a capped unit the tool did not start, cap 4.0G, anon 1.0G; it holds no"
-        " lock and keeps no measurement out",
+        " lock and keeps no measurement out"
+    )
+    assert said == [
+        first_line,
+        "  gate: run, 6.0G declared, shared hold for 0:04:10",
+        unit_line,
         "see `utilifex-job status`",
     ]
 
