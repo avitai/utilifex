@@ -288,6 +288,23 @@ def test_an_existing_config_whose_private_key_is_not_a_key_exits_2_naming_it(
     assert tree_snapshot(out) == before
 
 
+def test_an_existing_config_that_is_not_utf8_exits_2_naming_it_as_unreadable(
+    tmp_path: Path,
+) -> None:
+    # Not a failure of key generation: the run could not read a config it would keep a key of.
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "alice.conf").write_bytes(b"[Interface]\nPrivateKey = \xff\xfe\n")
+    before = tree_snapshot(out)
+    result, _, payload = _generate(tmp_path, _spec_text(), "--overwrite")
+    assert result.returncode == 2, result.stderr
+    assert "could not read an existing config" in _errors(payload)
+    assert "alice.conf" in _errors(payload)
+    assert "key generation failed" not in _errors(payload)
+    assert "Traceback" not in result.stderr
+    assert tree_snapshot(out) == before
+
+
 def test_save_config_false_is_written_false(tmp_path: Path) -> None:
     result, out, _ = _generate(
         tmp_path, SERVER + "save_config = false\n" + _peer("alice", "10.42.0.2/32")

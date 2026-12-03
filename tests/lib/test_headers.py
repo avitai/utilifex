@@ -147,13 +147,17 @@ def test_every_script_in_the_repository_has_a_status_without_a_problem() -> None
 def test_the_shell_reader_reads_every_status_as_the_python_one_does() -> None:
     # lib/bash/headers.sh and this module read a header by one rule (docs/style.md).
     found = scripts(script_dir())
+    # One script, run with the library's directory and then the files as its arguments.
+    read_fields = (
+        '. "$1/lib/bash/headers.sh"; shift; for f; do '
+        'header_field s "$f" Status || s=-; header_field r "$f" Held-Reason || r=-; '
+        'printf "%s|%s\\n" "$s" "$r"; done'
+    )
     shell = subprocess.run(  # noqa: S603 - a fixed argv and the repository's own paths
         [  # noqa: S607 - the bash on PATH, as every shell test runs it
             "bash",
             "-c",
-            '. "$1/lib/bash/headers.sh"; shift; for f; do '
-            'header_field s "$f" Status || s=-; header_field r "$f" Held-Reason || r=-; '
-            'printf "%s|%s\\n" "$s" "$r"; done',
+            read_fields,
             "_",
             str(script_dir()),
             *(str(script.path) for script in found),
@@ -215,13 +219,17 @@ def test_the_shell_status_reader_gives_what_release_status_gives(tmp_path: Path)
     paths.append(_write(tmp_path, "bare.sh", "#!/bin/sh\necho hi\n"))
     held_python = PYTHON.replace("OS: linux\n", "OS: linux\nStatus: held\n")
     paths.append(_write(tmp_path, "p.py", held_python))
+    # One script, run with the library's directory and then the files as its arguments.
+    read_statuses = (
+        '. "$1/lib/bash/headers.sh"; shift; for f; do rc=0; header_status s r "$f" || rc=$?; '
+        'case $rc in 0) printf "%s|%s\\n" "$s" "$r" ;; '
+        '1) printf "error|%s\\n" "$HEADER_PROBLEM" ;; *) printf "none|\\n" ;; esac; done'
+    )
     shell = subprocess.run(  # noqa: S603 - a fixed argv and the test's own paths
         [  # noqa: S607 - the bash on PATH, as every shell test runs it
             "bash",
             "-c",
-            '. "$1/lib/bash/headers.sh"; shift; for f; do rc=0; header_status s r "$f" || rc=$?; '
-            'case $rc in 0) printf "%s|%s\\n" "$s" "$r" ;; '
-            '1) printf "error|%s\\n" "$HEADER_PROBLEM" ;; *) printf "none|\\n" ;; esac; done',
+            read_statuses,
             "_",
             str(script_dir()),
             *(str(path) for path in paths),

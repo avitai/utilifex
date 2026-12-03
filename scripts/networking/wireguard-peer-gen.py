@@ -265,12 +265,25 @@ def _check_names(names: list[str]) -> None:
         raise ValueError(msg)
 
 
+class UnreadableConfigError(Exception):
+    """An existing config that is not UTF-8 text, so the run cannot read the key it holds."""
+
+
 def _read_existing(path: Path) -> str | None:
-    """The text of an existing config, None when there is none; OSError when unreadable."""
+    """The text of an existing config, None when there is none.
+
+    Raises:
+        OSError: The config exists and cannot be read.
+        UnreadableConfigError: The config is not UTF-8 text. A UnicodeDecodeError is a
+            ValueError, which a failure of key generation also is: this names the config.
+    """
     try:
         return path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
+    except UnicodeDecodeError as e:
+        msg = f"{path} is not UTF-8 text: {e.reason} at byte {e.start}"
+        raise UnreadableConfigError(msg) from e
 
 
 def _existing_private_key(path: Path) -> str | None:
@@ -520,7 +533,7 @@ def _make_plan(parsed: Spec, output: Path, report: Report, json_report: Path | N
         return _plan(_render_all(parsed, output, wg))
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as e:
         fail(report, f"key generation failed: {e}", json_report=json_report)
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, UnreadableConfigError) as e:
         fail(
             report,
             f"could not read an existing config under {output}: {e}",
