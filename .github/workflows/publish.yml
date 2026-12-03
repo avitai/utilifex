@@ -1,0 +1,211 @@
+# Publish to PyPI when a GitHub Release is published, or on demand.
+#
+# PyPI trusted publishing must trust (docs/maintainers.md, "One-time setup"):
+#   Owner: avitai
+#   Repository: utilifex
+#   Workflow name: publish.yml
+#   Environment: pypi (and, on TestPyPI, testpypi)
+#
+# A release runs the whole of CI (ci.yml) on the released commit and ships the distributions its
+# gates built and checked, the artifact `python-package-distributions` (the Build job of
+# python-gates.yml, at the substrax commit ci.yml pins); nothing here builds. The form is
+# substrax's own release workflow, v0.1.43.
+
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target operation"
+        required: true
+        default: "testpypi"
+        type: choice
+        options:
+          - testpypi
+          - pypi
+          - github-release
+      version_tag:
+        description: "Existing vX.Y.Z tag for target=github-release"
+        required: false
+        type: string
+
+# Nothing by default; each job is granted what it needs.
+permissions: {}
+
+jobs:
+  # A called job holds no more than its caller grants: these are what ci.yml's jobs ask for
+  # (already_tested reads the merged pull request and its checks).
+  validate:
+    name: CI on the released commit
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    uses: ./.github/workflows/ci.yml
+
+  # CI built the run's ref, so a release must run from the tag v<version> of the distributions it
+  # built; a manual release names that same tag. TestPyPI trials may run from any ref.
+  check-release:
+    name: The version matches the tag
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release' || inputs.target == 'pypi' || inputs.target == 'github-release'
+    # The artifact of this run is read with the run's own token, which needs no permission.
+    permissions: {}
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - name: Download the distributions CI built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: The version matches the tag
+        env:
+          RUN_REF: ${{ github.ref }}
+          TARGET: ${{ inputs.target }}
+          RELEASE_TAG: ${{ inputs.version_tag }}
+        run: |
+          python3 -I - <<'PY'
+          import os
+          import sys
+          import tarfile
+          import zipfile
+          from email.parser import Parser
+          from pathlib import Path
+
+
+          def version(path):
+              if path.suffix == ".whl":
+                  with zipfile.ZipFile(path) as archive:
+                      name = next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
+                      return Parser().parsestr(archive.read(name).decode())["Version"]
+              with tarfile.open(path) as archive:
+                  info = next(
+                      m for m in archive.getmembers()
+                      if m.name.count("/") == 1 and m.name.endswith("/PKG-INFO")
+                  )
+                  return Parser().parsestr(archive.extractfile(info).read().decode())["Version"]
+
+
+          # Publishing uploads dist/*, every visible file, so each must be a distribution checked
+          # here; a hidden one, such as the .gitignore uv build writes, is never uploaded.
+          files = sorted(path for path in Path("dist").iterdir() if not path.name.startswith("."))
+          wheels = [path for path in files if path.name.endswith(".whl")]
+          sdists = [path for path in files if path.name.endswith(".tar.gz")]
+          others = [path.name for path in files if path not in wheels + sdists]
+          if others:
+              sys.exit(f"dist/ holds files that are no distribution: {others}")
+          if not wheels or not sdists:
+              sys.exit(
+                  "a release ships a wheel and an sdist, as the gates' Build makes, not"
+                  f" {[path.name for path in files]}"
+              )
+          versions = sorted({version(path) for path in files})
+          if len(versions) != 1:
+              sys.exit(f"the distributions should carry one version, not {versions}")
+          tag, ref = f"v{versions[0]}", os.environ["RUN_REF"]
+          if ref != f"refs/tags/{tag}":
+              sys.exit(f"the distributions are {tag}, but this run is on {ref}: run it from the tag {tag}")
+          if os.environ["TARGET"] == "github-release" and os.environ["RELEASE_TAG"] != tag:
+              sys.exit(f"version_tag is {os.environ['RELEASE_TAG']!r}, but the distributions are {tag}")
+          print(f"releasing {tag}")
+          PY
+
+  create-github-release:
+    name: Create GitHub Release
+    needs: check-release
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'github-release'
+    permissions:
+      contents: write
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - name: Create release with generated notes
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: ${{ inputs.version_tag }}
+          generate_release_notes: true
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/utilifex/
+    # The OIDC token trusted publishing exchanges for a short-lived upload token.
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - name: Download the distributions CI built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish to TestPyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          verbose: true
+          skip-existing: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs:
+      - validate
+      - check-release
+      - create-github-release
+    runs-on: ubuntu-latest
+    # check-release runs for exactly the events that publish here, and only after CI passed; a
+    # manual release also waits for its GitHub Release.
+    if: >-
+      always() && needs.check-release.result == 'success'
+      && (needs.create-github-release.result == 'success'
+      || needs.create-github-release.result == 'skipped')
+    environment:
+      name: pypi
+      url: https://pypi.org/project/utilifex/
+    # The OIDC token trusted publishing exchanges for a short-lived upload token.
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - name: Download the distributions CI built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        with:
+          verbose: true

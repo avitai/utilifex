@@ -9,7 +9,7 @@ Shell and Python scripts for the jobs a Linux or macOS machine needs done (backu
 
 [Documentation](https://github.com/avitai/utilifex/blob/main/docs/index.md) | [Recipes](https://github.com/avitai/utilifex/tree/main/docs/recipes) | [Style guide](https://github.com/avitai/utilifex/blob/main/docs/style.md) | [Changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md) | [Issues](https://github.com/avitai/utilifex/issues) | [Contributing](https://github.com/avitai/utilifex/blob/main/docs/development/contributing.md)
 
-> **Status: before 1.0.** The scripts, their options and the installed command names can still change, and every such change is listed in `CHANGELOG.md` marked **Breaking** ([what you can rely on](https://github.com/avitai/utilifex/blob/main/docs/maintainers.md#compatibility-what-a-user-can-rely-on-before-10)). The first release is 0.1.0, and the [changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md) lists each release and what it ships. The toolkit is installed from a clone; it is not published on PyPI.
+> **Status: before 1.0.** The scripts, their options and the installed command names can still change, and every such change is listed in `CHANGELOG.md` marked **Breaking** ([what you can rely on](https://github.com/avitai/utilifex/blob/main/docs/maintainers.md#compatibility-what-a-user-can-rely-on-before-10)). The first release is 0.1.0, and the [changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md) lists each release and what it ships. The scripts are installed from a clone; the package on PyPI, `utilifex`, holds the job tool and the Python support library only (see Install below).
 
 **Every script carries a release status: of the fifty, thirty-five are released and fifteen are held.** A held script has not yet passed the review that releases it: it stays in the repository, tested, says it is held whenever it runs, and the installer leaves it out unless asked; the [per-category indices](https://github.com/avitai/utilifex/tree/main/docs/per-category) list which is which, and why each held one is held.
 
@@ -35,7 +35,11 @@ Fifty scripts in thirteen categories, written to one set of conventions and inst
 
 Five end-to-end [recipes](https://github.com/avitai/utilifex/tree/main/docs/recipes) combine scripts from several categories: hardening a Debian VM, a single-host observability stack, a Postgres region migration, self-hosted Gitea with CI runners, and a disaster-recovery drill.
 
-## Installation
+## Install
+
+There are two ways in, and they install different things.
+
+### The scripts: from a clone, with `bin/install.sh`
 
 The 31 shell scripts need `bash` 4.3 or later. The 19 Python scripts need Python 3.11 or later and run in the clone's own environment, which `uv` builds from the lock. Some scripts need further tools (`rsync`, `restic`, `docker` and so on); `bin/check-deps` reports which of the commands each script names are installed.
 
@@ -61,6 +65,16 @@ Each installed command is a short launcher that names its script in the clone, a
 
 The toolkit is published in stages. Each script's header gives its status: `released`, or `held` with the reason when it has not yet passed review. A held script stays in the repository, tested, and is marked wherever it appears: its `--help` and every run say it is held, `bin/install.sh` installs it only with `--include-held`, and its category index lists it under "Held, not yet released". Which scripts are released and which are held, each held one with its reason, is in the [per-category indices](https://github.com/avitai/utilifex/tree/main/docs/per-category), generated from the headers; `bin/find-script --status held` lists the held ones (the Python tools under `bin/` run under the clone's interpreter, so they work from the clone once `uv sync --locked` has made it). See the [style guide](https://github.com/avitai/utilifex/blob/main/docs/style.md#release-status).
 
+### The job tool and the support library: from PyPI
+
+```bash
+pip install utilifex          # into the active Python environment
+uv tool install utilifex      # or as a tool of its own, on PATH
+utilifex-job --version
+```
+
+This installs the Python package `utilifex`, the support library the Python scripts build on (`utilifex.cli`, `utilifex.report` and the other helpers), and one command, `utilifex-job` (see [Sharing one machine](https://github.com/avitai/utilifex/blob/main/README.md#sharing-one-machine)); it needs Python 3.11 or later. It does not install the fifty scripts or the shell library under `lib/bash/`: those are installed from a clone as above, whose `bin/install.sh` also installs `utilifex-job`, as a launcher for the same command.
+
 ## Quick start
 
 Every script answers `--help`. Run a shell script from the clone or by its installed name; run a Python script by its installed name, or from the clone with `uv run --no-sync`:
@@ -80,7 +94,8 @@ bin/install.sh --list --only=backup
 ### Sharing one machine
 
 `utilifex-job` runs a command on a machine that several independent processes share, such as
-coding agents working in different repositories:
+coding agents working in different repositories. It is installed either way above: by
+`pip install utilifex`, or from a clone by `bin/install.sh`, whose launcher runs `bin/job`.
 
 ```bash
 utilifex-job run --memory 6G myrepo -- uv run pytest          # heavy work

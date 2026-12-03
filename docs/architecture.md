@@ -66,7 +66,10 @@ from utilifex.report import SCHEMA_VERSION, Report
 ```
 
 `src/utilifex/job/` is the `utilifex-job` command; its entry point is
-`utilifex.job.cli.main`.
+`utilifex.job.cli.main`. The package declares it as its one console script
+(`[project.scripts]` in `pyproject.toml`), so `pip install utilifex`
+installs it; in a clone `bin/job` runs the same function, and
+`bin/install.sh` installs it under the same name.
 
 Pyright checks `src/`, `tests/` and `scripts/` in strict mode. The tests must cover at
 least 80% of `src/utilifex/`, branches included.

@@ -1063,6 +1063,65 @@ def test_the_readme_counts_the_scripts_their_headers_give() -> None:
     assert "--status held" in readme
 
 
+# README.md is the package's long description on PyPI (`readme` in pyproject.toml), where a link
+# or an image resolves against nothing: every target it names is an absolute https URL. A
+# fragment alone ("#install") fails too, since PyPI's renderer gives headings no ids.
+# "](" opens every inline target, the outer one of a badge (an image inside a link) included.
+_MARKDOWN_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)")
+_REFERENCE_TARGET = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)", re.MULTILINE)
+_HTML_TARGET = re.compile(r"""\b(?:href|src)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+
+
+def _link_targets(text: str) -> list[str]:
+    """Every link and image target in Markdown `text`, fenced code and inline code taken out."""
+    lines: list[str] = []
+    fenced = False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced:
+            lines.append(re.sub(r"`[^`]*`", "", line))
+    prose = "\n".join(lines)
+    return [
+        match.group(1)
+        for pattern in (_MARKDOWN_TARGET, _REFERENCE_TARGET, _HTML_TARGET)
+        for match in pattern.finditer(prose)
+    ]
+
+
+def _relative_targets(text: str) -> list[str]:
+    return [target for target in _link_targets(text) if not target.startswith("https://")]
+
+
+def test_every_link_in_the_readme_is_an_absolute_url() -> None:
+    targets = _link_targets((ROOT / "README.md").read_text(encoding="utf-8"))
+
+    # Over twenty links when this was written: a sweep that found none would pass.
+    assert len(targets) >= 20
+    assert [target for target in targets if not target.startswith("https://")] == []
+
+
+def test_the_link_sweep_finds_each_relative_form() -> None:
+    sample = (
+        "[doc](docs/index.md) and ![logo](img/logo.png) and [up](#install)\n"
+        "[ok](https://example.org/a) `[code](not/a/link)`\n"
+        "[![badge](https://example.org/b.svg)](.github/workflows/ci.yml)\n"
+        '<img src="img/b.png"> <a href="https://example.org/b">b</a>\n'
+        "```\n[fenced](not/a/link)\n```\n"
+        "[ref]: docs/ref.md\n"
+    )
+
+    assert _relative_targets(sample) == [
+        "docs/index.md",
+        "img/logo.png",
+        "#install",
+        ".github/workflows/ci.yml",
+        "docs/ref.md",
+        "img/b.png",
+    ]
+    assert len(_link_targets(sample)) == 9
+
+
 # A held script (docs/style.md, "Required header": `Status: held`) is never presented as
 # available: wherever a page names it, the same paragraph says "held", as the marker "(held)"
 # after its name does (docs/style.md, "Release status"). A paragraph here is a run of lines

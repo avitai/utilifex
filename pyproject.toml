@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 [project]
 name = "utilifex"
 version = "0.1.0"
-description = "Developer and operations toolkit: tested shell and Python scripts, each with a guide for choosing and using it."
+description = "The utilifex-job command and the Python support library of the utilifex toolkit; its shell and Python scripts are installed from a clone."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -57,6 +57,11 @@ dev = [
 docs = [
   "mkdocs-material>=9.5",
 ]
+
+# The one command the package installs: the job tool, the same `main` bin/job runs in a clone,
+# under the name bin/install.sh gives its launcher there. The scripts are installed from a clone.
+[project.scripts]
+utilifex-job = "utilifex.job.cli:main"
 
 [project.urls]
 Changelog = "https://github.com/avitai/utilifex/blob/main/CHANGELOG.md"
