@@ -17,6 +17,41 @@ stabilizes.
   machine that mounts the cgroup filesystem elsewhere, and for tests that
   must see only the units they make. A value that is not a directory fails
   the job with 125.
+- `utilifex-job status` reports what runs (label, kind, declared memory, age,
+  current anonymous memory, unit), what waits and why (memory, with the need,
+  the available memory and the shortfall; jobs that arrived first; or a lock
+  and who holds it), who holds and waits for the two locks, the capped units
+  the tool did not start, whether a measurement would start now, the most
+  memory a new `run` would be admitted with, and whether memory limits are
+  enforced. `--json` prints the same facts as one document with exact bytes,
+  under `schema_version` 1. It takes no lock, writes nothing, does not create
+  a missing state directory, and exits 0 whenever it produced its report.
+- Each job records where it stands at the two locks, in `holders/` under the
+  state directory, so `status` and a refused measurement name the holders; a
+  record is believed only while its process runs with the recorded start time.
+
+### Changed
+
+- A refused measurement (exit 75) names what held the machine when its wait
+  ran out: each job holding the lock by label, kind, declared memory and how
+  long it has held it, and the capped units the tool did not start, which do
+  not keep a measurement out. Its first line keeps its start ("the machine lock
+  was still held after N s of waiting", "the intent lock was held for the whole
+  N s") and replaces the general guess in parentheses that followed with the
+  cause: running work or another measurement, a measurement waiting ahead,
+  heavy work queued behind a running measurement, or no job of the tool holding
+  the lock when the wait ran out. Further lines follow, each starting
+  `utilifex-job:`, the last "see `utilifex-job status`".
+- A heavy job waiting for memory prints sizes as `17.0G`, where it printed
+  `17.0 GiB`, adds the shortfall, names the jobs that arrived first when it
+  waits behind them, and prints again when the work it waits on, or the jobs
+  ahead of it, change. A heavy job waiting at a lock keeps "waiting behind a
+  quiet window" or "waiting for a quiet window to end" and adds the measurement
+  that holds the lock. Each such line, and the line about unlisted job scopes,
+  ends with "see `utilifex-job status`".
+- A ticket in the admission queue holds its job's entry, and a job counts as
+  waiting ahead only while its process runs with the recorded start time, not
+  merely while some process has its id.
 
 ### Fixed
 

@@ -140,6 +140,95 @@ of the machine's memory, the minimum `earlyoom` keeps available by default ("set
 minimum to PERCENT of total (default 10 %)", [earlyoom's README](https://github.com/rfjakob/earlyoom));
 `UTILIFEX_JOB_RESERVE=8G` states another. A job that could never fit is refused.
 
+`utilifex-job status` says what runs, what waits and why, who holds the two locks, how much
+memory a new `run` would be admitted with now, and whether memory limits are enforced. It takes
+no lock and writes nothing, so it is safe to run while a measurement holds the machine, and it
+does not create a missing state directory. It exits 0 whenever it produced its report, busy
+machine or not, and 125 when the tool itself fails.
+
+```text
+utilifex-job status at 2026-12-03T20:25:35Z
+state directory: /home/me/.local/state/utilifex/job
+quiet: no, the machine lock is held by 1 job; a measurement waits ahead
+admits now: nothing until 1 waiting job starts
+limits enforced: yes (cgroup v2, systemd user manager)
+memory: 60.5G total, 30.0G available, 6.0G reserve, 6.9G unclaimed by running capped work
+
+RUNNING
+LABEL   KIND     PID  DECLARED      AGE  ANON
+myrepo  run   476007      6.0G  0:12:43  2.1G
+  unit: utilifexjob-myrepo-20261203T120310-476007.scope
+
+WAITING, in arrival order
+LABEL  KIND        PID  DECLARED   WAITED
+bench  measure  476008      2.0G  0:00:40
+  for the machine lock, exclusive: held by myrepo (run, shared)
+other  run      476009     40.0G  0:00:40
+  for memory: needs 53.0G, 30.0G available, 23.0G short
+
+LOCKS
+LOCK     STATE    MODE       JOB
+intent   held     exclusive  bench (measure, pid 476008, 0:00:40)
+machine  held     shared     myrepo (run, pid 476007, 0:12:43)
+machine  waiting  exclusive  bench (measure, pid 476008, 0:00:40)
+
+CAPPED UNITS THE TOOL DID NOT START
+UNIT          CAP  ANON  UNCLAIMED
+svc.service  4.0G  1.0G       3.0G
+
+Lock holders are what the tool's own jobs record:
+a lock file taken by any other process is not shown.
+```
+
+`quiet` says whether a measurement would start now. A running job's `ANON` is its scope's
+anonymous memory on Linux; elsewhere it is the summed resident memory of its processes, marked
+`*` as sampled, and there are no units to list. The unit is the handle for
+`systemctl --user stop`. A waiting job waits for `memory` (first in line, with what it needs,
+what is available and the shortfall), for `earlier_jobs` (jobs that arrived first, named), or for
+a `lock` (which one, in which mode, and who holds it), as Slurm's `squeue` gives each pending job
+one reason. `flock(2)` does not say who holds a lock, so each job records where it stands at the
+two locks in the state directory, and `status` names a holder only while its process runs; a
+lock taken by a process the tool did not start is not seen.
+
+`utilifex-job status --json` prints one JSON document with the same facts in exact bytes and
+whole seconds. Every object has all its keys, `null` where one does not apply:
+
+| Key | Holds |
+| --- | --- |
+| `schema_version` | `1`; it changes when a key changes meaning or goes |
+| `generated_at`, `state_directory` | when (UTC) and from where the report was read |
+| `quiet` | whether a measurement would start now |
+| `admissible_bytes` | the most memory a new `run` would be admitted with now; 0 while jobs wait |
+| `limits_enforced`, `enforcement` | whether declared memory is a hard limit here, and why |
+| `memory` | `total_bytes`, `available_bytes`, `reserve_bytes`, `unclaimed_bytes` |
+| `running` | each running job: `pid`, `label`, `kind`, `memory_bytes`, `age_seconds`, `anon_bytes`, `anon_kind` (`kernel` or `sampled`), `unit` |
+| `waiting` | each waiting job in arrival order: `pid`, `label`, `kind`, `memory_bytes`, `waited_seconds`, `waits_for` (`memory`, `earlier_jobs` or `lock`), `reason`, `need_bytes`, `available_bytes`, `shortfall_bytes`, `ahead`, `lock`, `mode`, `held_by` |
+| `locks` | `intent` and `machine`, each with `held` and `waiting`: `pid`, `label`, `kind`, `memory_bytes`, `mode`, `age_seconds` |
+| `units` | each capped unit the tool did not start: `unit`, `cap_bytes`, `anon_bytes`, `unclaimed_bytes`; `null` where the system has none to read |
+| `stray_scopes` | job scopes listed with no live job of the tool; `null` where no unit is listed |
+
+A waiting or refused job says why in the same terms, and ends with "see `utilifex-job status`".
+A heavy job that waits for memory prints its need, what is available, the shortfall and the
+capped work it waits on, and prints again only when that work, or the jobs ahead of it, change.
+A heavy job that waits at a lock names the measurement that holds it. A refused measurement
+names what held the machine when its wait ran out:
+
+```text
+utilifex-job: not quiet: the machine lock was still held after 60 s of waiting, by running work, 1 job of this tool:
+utilifex-job:   gate: run, 6.0G declared, shared hold for 0:04:10
+utilifex-job:   svc.service: a capped unit the tool did not start, cap 4.0G, anon 1.0G; it holds no lock and keeps no measurement out
+utilifex-job: see `utilifex-job status`
+```
+
+The first line names one of four causes: running work, or another measurement, holds the
+machine lock; a measurement waiting ahead holds the intent lock ("by the measurement first,
+which waits ahead of this one for the machine"); only heavy work queued behind a running
+measurement holds it ("by heavy work queued behind the running measurement window, which has not
+started"); or "no job of this tool held it when the wait ran out: it passed between short jobs
+throughout the wait, or a process the tool did not start holds it". A capped unit the tool did
+not start is named but does not keep a measurement out: desktop sessions run long-lived capped
+services (KDE's file indexer runs with `MemoryHigh=25%`), which would refuse every measurement.
+
 The tool exits with the job's status. It reserves 75 for a measurement that could not get the
 machine, 125 for a failure of the tool itself, 137 for a job killed at its limit, and 130 for an
 interruption before a job started.

@@ -6,7 +6,16 @@ import fcntl
 import subprocess
 import sys
 
-from .support import JOB, UNIT_PREFIX, Bench, linux_only, scopes, systemctl, wait_until
+from .support import (
+    JOB,
+    UNIT_PREFIX,
+    Bench,
+    cgroup_node,
+    linux_only,
+    scopes,
+    systemctl,
+    wait_until,
+)
 
 
 def test_a_measurement_holds_the_machine_lock_exclusively(bench: Bench) -> None:
@@ -29,11 +38,80 @@ def test_a_measurement_is_refused_while_heavy_work_runs(bench: Bench) -> None:
     # It returned while the heavy job still ran, so its wait was the one it was given.
     assert not bench.has("end heavy")
     assert refused.returncode == 75
-    assert "not quiet" in refused.stderr
-    assert "still held after" in refused.stderr
+    lines = refused.stderr.splitlines()
+    assert lines[0].startswith(
+        "utilifex-job: not quiet: the machine lock was still held after 1 s of waiting,"
+        " by running work, 1 job of this tool:"
+    )
+    assert "utilifex-job:   t17: run, 256M declared, shared hold for " in refused.stderr
+    assert lines[-1] == "utilifex-job: see `utilifex-job status`"
     assert not marker.exists()
     bench.release("heavy")
     assert heavy.wait() == 0
+
+
+def test_a_measurement_refused_behind_one_waiting_ahead_names_it(bench: Bench) -> None:
+    heavy = bench.start("run", "gate", "--", *bench.hold("heavy"))
+    wait_until(lambda: bench.has("start heavy"), "the heavy job starts")
+    ahead = bench.start("measure", "--wait", "60", "first", "--", *bench.hold("first"))
+    wait_until(lambda: not bench.lock_is_free("intent"), "the first measurement waits")
+
+    refused = bench.run("measure", "--wait", "1", "second", "--", "true")
+
+    bench.release("heavy")
+    bench.release("first")
+    assert (heavy.wait(), ahead.wait()) == (0, 0)
+    assert refused.returncode == 75
+    first_line = refused.stderr.splitlines()[0]
+    assert first_line.startswith(
+        "utilifex-job: not quiet: the intent lock was held for the whole 1 s"
+    )
+    assert "by the measurement first, which waits ahead of this one for the machine" in first_line
+    assert "utilifex-job:   first: measure, 256M declared, exclusive hold for " in refused.stderr
+    assert "see `utilifex-job status`" in refused.stderr
+
+
+def test_a_measurement_refused_behind_work_queued_after_a_running_one_says_so(
+    bench: Bench,
+) -> None:
+    running = bench.start("measure", "--wait", "5", "window", "--", *bench.hold("window"))
+    wait_until(lambda: bench.has("start window"), "the running measurement starts")
+    queued = bench.start("run", "queued", "--", *bench.hold("queued"))
+    wait_until(
+        lambda: "waiting for a quiet window to end" in bench.stderr_of(queued),
+        "the heavy job queues behind the measurement",
+    )
+
+    refused = bench.run("measure", "--wait", "1", "second", "--", "true")
+
+    bench.release("window")
+    bench.release("queued")
+    assert (running.wait(), queued.wait()) == (0, 0)
+    assert refused.returncode == 75
+    first_line = refused.stderr.splitlines()[0]
+    assert "the intent lock was held for the whole 1 s" in first_line
+    assert "by heavy work queued behind the running measurement window" in first_line
+    assert "utilifex-job:   queued: run, 256M declared, shared hold for " in refused.stderr
+    assert "utilifex-job:   window: measure, 256M declared, exclusive hold for " in refused.stderr
+
+
+def test_a_measurement_refused_while_no_job_of_the_tool_holds_the_lock_says_so(
+    bench: Bench,
+) -> None:
+    # A hold the tool has no record of: what a hand-rolled flock, or a lock passed between
+    # short jobs, looks like when the wait runs out.
+    with (bench.state / "machine.lock").open("a") as raw:
+        fcntl.flock(raw, fcntl.LOCK_SH)
+        refused = bench.run("measure", "--wait", "1", "t18n", "--", "true")
+
+    assert refused.returncode == 75
+    first_line = refused.stderr.splitlines()[0]
+    assert "the machine lock was still held after 1 s of waiting" in first_line
+    assert (
+        "no job of this tool held it when the wait ran out: it passed between short jobs"
+        " throughout the wait, or a process the tool did not start holds it"
+    ) in first_line
+    assert "see `utilifex-job status`" in refused.stderr
 
 
 def test_heavy_work_that_arrives_behind_a_waiting_measurement_runs_after_it(
@@ -108,6 +186,30 @@ def test_a_measurement_must_bound_its_wait_in_whole_seconds(bench: Bench) -> Non
 
 
 @linux_only
+def test_a_refusal_names_a_capped_unit_the_tool_did_not_start_and_does_not_wait_on_it(
+    bench: Bench,
+) -> None:
+    cgroup_node(bench.cgroup, delegates=True)
+    cgroup_node(bench.cgroup / "app.slice", delegates=True)
+    cgroup_node(bench.cgroup / "app.slice" / "svc.service", limit=str(2**30), anon=2**20)
+    heavy = bench.start("run", "t18u", "--", *bench.hold("heavy"))
+    wait_until(lambda: bench.has("start heavy"), "the heavy job starts")
+
+    refused = bench.run("measure", "--wait", "1", "t18v", "--", "true")
+    bench.release("heavy")
+    assert heavy.wait() == 0
+    # The same unit alone does not keep a measurement out.
+    alone = bench.run("measure", "--wait", "1", "t18w", "--", "true")
+
+    assert refused.returncode == 75
+    assert (
+        "utilifex-job:   svc.service: a capped unit the tool did not start, cap 1.0G, anon 1M;"
+        " it holds no lock and keeps no measurement out"
+    ) in refused.stderr
+    assert alone.returncode == 0, alone.stderr
+
+
+@linux_only
 def test_a_measurement_is_refused_while_an_unenrolled_scope_is_listed(bench: Bench) -> None:
     unit = f"{UNIT_PREFIX}-stray"
     stray = subprocess.Popen(  # noqa: S603
@@ -121,6 +223,8 @@ def test_a_measurement_is_refused_while_an_unenrolled_scope_is_listed(bench: Ben
 
         assert refused.returncode == 75
         assert "scopes are listed" in refused.stderr
+        assert unit in refused.stderr
+        assert "see `utilifex-job status`" in refused.stderr
         assert not marker.exists()
     finally:
         systemctl("stop", f"{unit}.scope")

@@ -81,7 +81,7 @@ def test_the_installed_command_and_bin_job_give_the_same_help() -> None:
     # Each names itself by the name it was started by (tests/bin/test_versions.py), in a usage
     # line padded to one width; the rest is one text, from one Typer application.
     assert words[2:] == clone_words[2:]
-    assert {"run", "measure", "--version"} <= set(words)
+    assert {"run", "measure", "status", "--version"} <= set(words)
 
 
 @pytest.mark.requires("bash")

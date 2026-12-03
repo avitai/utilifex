@@ -1,4 +1,4 @@
-"""Parse the memory a job declares."""
+"""Read and write sizes of memory as a job declares them."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from typing import Final
 from utilifex.job.errors import JobToolError
 
 _UNITS: Final = {"": 1, "K": 2**10, "M": 2**20, "G": 2**30, "T": 2**40}
+_GIB: Final = 2**30
+_MIB: Final = 2**20
 _SIZE: Final = re.compile(r"^(\d+)([KMGT]?)$")
 
 
@@ -31,3 +33,11 @@ def parse_memory(text: str) -> int:
     if size == 0:
         raise JobToolError("--memory must be more than zero")
     return size
+
+
+def format_memory(amount: int) -> str:
+    """Return `amount` bytes as a person reads it, in the units `parse_memory` takes.
+
+    Gibibytes to one decimal from 1G up (`6.0G`), whole mebibytes below (`256M`).
+    """
+    return f"{amount / _GIB:.1f}G" if amount >= _GIB else f"{amount // _MIB}M"
