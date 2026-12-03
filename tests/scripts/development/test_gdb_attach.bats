@@ -115,7 +115,7 @@ no_log_directory() {
   [ "$(jq -r .status "$REPORT")" = dry-run ]
 }
 
-# The finding: gdb exiting 0 with nothing on its output was reported as success, "0 threads".
+# gdb exiting 0 with nothing on its output must not be reported as success, "0 threads".
 @test "gdb-attach: a gdb that prints no backtrace exits 2" {
   linux_only
   stand_in gdb 'exit 0'
@@ -255,7 +255,7 @@ exit 124'
 
 @test "gdb-attach: a refused attach exits 2 and names ptrace" {
   linux_only
-  # What gdb 15.1 (Ubuntu 24.04) printed, attaching to a sibling process under ptrace_scope=1.
+  # What gdb 15.1 (Ubuntu 24.04) prints, attaching to a sibling process under ptrace_scope=1.
   stand_in gdb 'printf "Could not attach to process.  If your uid matches the uid of the target\n"
 printf "process, check the setting of /proc/sys/kernel/yama/ptrace_scope, or try\n"
 printf "ptrace: Inappropriate ioctl for device.\n"; exit 1'

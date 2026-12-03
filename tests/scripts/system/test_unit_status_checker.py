@@ -220,7 +220,7 @@ def test_a_warning_from_systemctl_reaches_the_report(tmp_path: Path) -> None:
 
 
 def test_a_unit_name_with_a_leading_dash_is_passed_after_the_separator(tmp_path: Path) -> None:
-    # Control: the old script passed `--` as well; this guards it.
+    # Control: it guards the `--` before the unit name.
     fixtures, env = _stand_in(tmp_path)
     _unit(fixtures, "-h", out=_show("active"))
     code, _ = _run(tmp_path, env, "--unit=-h")

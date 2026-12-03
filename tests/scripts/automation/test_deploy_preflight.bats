@@ -84,11 +84,11 @@ EOF
   [[ "$output" == *"could not list listening sockets"* ]]
 }
 
-# What `ss -ltn` (iproute2 6.1.0) prints first, measured, rows or none: the column header.
+# What `ss -ltn` (iproute2 6.1.0) prints first, rows or none: the column header.
 SS_HEADER='State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess'
 
 @test "deploy-preflight: an ss that exits 0 printing nothing is status 2, not a closed port" {
-  # The reviewer's case: "PASS port: 22/tcp is closed as required", exit 0.
+  # Taken at its exit status, this ss gives "PASS port: 22/tcp is closed as required", exit 0.
   linux_only
   stand_in ss 'exit 0'
   printf 'port closed 22\n' >"$TEST_TMPDIR/p.spec"
@@ -119,7 +119,7 @@ echo "LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*"'
 }
 
 @test "deploy-preflight: an ss header with no rows is no listener: closed passes, open fails" {
-  # Measured: `ss -ltn 'sport = :1'` prints the header line alone.
+  # `ss -ltn 'sport = :1'` prints the header line alone.
   linux_only
   stand_in ss "printf '%s\n' '$SS_HEADER'"
   printf 'port closed 22\n' >"$TEST_TMPDIR/p.spec"
@@ -132,7 +132,7 @@ echo "LISTEN 0 4096 0.0.0.0:443 0.0.0.0:*"'
 }
 
 @test "deploy-preflight: Linux netstat's listing is read past its first line to its header" {
-  # Measured, net-tools netstat -ltn: "Active Internet connections (only servers)", then the
+  # net-tools netstat -ltn prints "Active Internet connections (only servers)", then the
   # column header, then the rows.
   linux_only
   stand_in netstat 'echo "Active Internet connections (only servers)"

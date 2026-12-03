@@ -366,7 +366,7 @@ files_in() { (cd "$1" && find . -type f | LC_ALL=C sort); }
 }
 
 @test "ultra-copy: a symbolic link inside a local destination is refused, and nothing is written through it" {
-  # Measured with rclone 1.60.1: `rclone copy` writes a file into the directory a destination
+  # rclone 1.60.1: `rclone copy` writes a file into the directory a destination
   # link points to, and through a link to a file, with only a NOTICE and exit 0.
   mkdir -p "$DST" "$TEST_TMPDIR/elsewhere"
   ln -s "$TEST_TMPDIR/elsewhere" "$DST/sub dir"
@@ -409,8 +409,8 @@ files_in() { (cd "$1" && find . -type f | LC_ALL=C sort); }
 }
 
 # The chunk cache lives where the XDG Base Directory Specification puts "user-specific
-# non-essential (cached) data": $XDG_CACHE_HOME, else $HOME/.cache. Beside the script it was
-# where an installed copy's users cannot write.
+# non-essential (cached) data": $XDG_CACHE_HOME, else $HOME/.cache. Beside the script it would
+# be where an installed copy's users cannot write.
 
 @test "ultra-copy: the chunk cache is under XDG_CACHE_HOME, never beside the script" {
   run "$SCRIPT" -s "$SRC" -d "$DST" -e "$EX" --orchestrator sequential --json-report="$REPORT"
@@ -449,7 +449,7 @@ files_in() { (cd "$1" && find . -type f | LC_ALL=C sort); }
 
 @test "ultra-copy: a link planted in the destination after the first check stops the copy" {
   # rclone writes through a destination link it did not make (rclone.org/local: without
-  # --links; measured above), so the check runs again just before each phase that writes.
+  # --links; shown above), so the check runs again just before each phase that writes.
   # The stand-in plants the link while the source is being listed.
   mkdir -p "$DST" "$TEST_TMPDIR/elsewhere"
   wrap_rclone lsjson "ln -s $(printf %q "$TEST_TMPDIR/elsewhere") $(printf %q "$DST/sub dir")"
@@ -462,9 +462,9 @@ files_in() { (cd "$1" && find . -type f | LC_ALL=C sort); }
 }
 
 # A local path with a colon after a "/" is local to rsync and rclone (rclone(1), "Syntax of
-# remote paths": "/path/to/dir This refers to the local file system"; measured with rclone
-# 1.60.1), so it gets every check a local destination gets. Read as remote, it got none, and
-# the copy went through a link in it to a directory outside it.
+# remote paths": "/path/to/dir This refers to the local file system", as rclone
+# 1.60.1 reads it), so it gets every check a local destination gets. Read as remote, it would get none,
+# and the copy would go through a link in it to a directory outside it.
 
 @test "ultra-copy: a local destination with a colon in its name gets the local checks" {
   mkdir -p "$TEST_TMPDIR/d:1" "$TEST_TMPDIR/outside"

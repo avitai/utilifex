@@ -53,8 +53,8 @@ teardown() { utilifex_test_teardown; }
 }
 
 @test "worktree: -- ends the options, before or after the subcommand" {
-  # docs/style.md and lib/bash/args.sh: options are read "anywhere before --"; it was refused as
-  # "Unknown arg: --".
+  # docs/style.md and lib/bash/args.sh: options are read "anywhere before --"; it is never refused
+  # as "Unknown arg: --".
   repo="$(make_repo)"
   cd "$repo"
   run "$SCRIPT" list --
@@ -207,7 +207,7 @@ STUB
 @test "worktree: a --from value is a commit, never a git option" {
   repo="$(make_repo)"
   cd "$repo"
-  # Before `--` separated them, git read this as its own --lock option.
+  # Without `--` between them, git would read this as its own --lock option.
   run "$SCRIPT" create locked --from=--lock
   [ "$status" -eq 2 ]
   run git worktree list --porcelain
@@ -409,8 +409,8 @@ STUB
 
 # How the tools that print shell code for eval do it: `ssh-agent -s`, `dircolors -b`,
 # `brew shellenv` and `direnv export bash` print the code alone on standard output, with every
-# message on standard error, and quote each value they print. Run at INFO, the log lines here
-# went to standard output, where eval ran them: a --json-report value was executed.
+# message on standard error, and quote each value they print. Run at INFO, log lines on standard
+# output would be run by eval: a --json-report value would be executed.
 
 # switch_eval ARGS...: run the script, keep its standard output only, and eval it in a child
 # shell started in the repository; print the directory the child ends in.

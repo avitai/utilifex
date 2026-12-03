@@ -3,10 +3,10 @@
 # Tests for scripts/system/journal-vacuum.sh, with stand-ins for journalctl and df first on
 # PATH. What the stand-ins follow:
 # - journalctl(1), --disk-usage: "Shows the current disk usage of all journal files." Its
-#   line reads "Archived and active journals take up 3.9G in the file system." (probed,
-#   systemd 255); an empty store reads "take up 0B".
+#   line reads "Archived and active journals take up 3.9G in the file system."
+#   (systemd 255); an empty store reads "take up 0B".
 # - journalctl --directory=/nonexistent --disk-usage prints "Failed to open
-#   /nonexistent-dir: No such file or directory" and exits 1 (probed).
+#   /nonexistent-dir: No such file or directory" and exits 1.
 # - journalctl(1), EXIT STATUS: "On success, 0 is returned; otherwise, a non-zero failure
 #   code is returned."
 # - journalctl(1): "--vacuum-size=, --vacuum-time= and --vacuum-files= may be combined in a
@@ -28,8 +28,8 @@ teardown() { utilifex_test_teardown; }
 
 # journalctl: --disk-usage answers DU_BEFORE on its first call and DU_AFTER on later ones,
 # or fails with DU_RC; a vacuum fails with VACUUM_RC, or with VACUUM_DENIED set prints what
-# systemd 255's journalctl printed when it could not delete a file, and exits 0 (probed: a
-# copy of an archived journal in a directory without write permission, vacuumed with
+# systemd 255's journalctl prints when it cannot delete a file, and exits 0 (for a copy
+# of an archived journal in a directory without write permission, vacuumed with
 # --directory: "Failed to delete archived journal PATH: Permission denied", then "Vacuuming
 # done, freed 0B of archived journals from DIR.", status 0). Every argv is logged.
 stub_journalctl() {
@@ -106,7 +106,7 @@ STUB
   [ ! -e "$CALLS" ]
 }
 
-# Against the old script this ran the command: bash evaluates an array subscript, and the
+# Unchecked, this would run the command: bash evaluates an array subscript, and the
 # command substitution in it, when a variable name is compared in (( )).
 @test "journal-vacuum: a --refuse-below-free-mb that is not a whole number is refused before arithmetic" {
   linux_only
@@ -209,7 +209,7 @@ STUB
   [[ $report != *"not vacuuming"* ]]
 }
 
-# Control: the old script passed this too. It guards the default against gaining a
+# Control: it guards the default against gaining a
 # --directory that would point journalctl away from its own journal paths.
 @test "journal-vacuum: without --journal-dir journalctl keeps its default journal paths" {
   linux_only

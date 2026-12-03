@@ -72,7 +72,8 @@ def test_a_filter_keeps_one_script(tmp_path: Path) -> None:
 def test_every_script_in_the_repository_is_covered() -> None:
     covered = {row.script for row in deps.entries(script_dir())}
 
-    # Scripts that name at least one command; a table kept by hand covered two.
+    # Scripts that name at least one command: the table is read from every script, not kept by
+    # hand.
     assert len(covered) >= 30
 
 

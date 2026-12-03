@@ -76,8 +76,8 @@ as_system() {
   [ "$status" -eq 1 ]
 }
 
-# The skip a test once made where bash was older than 4.3: refused there too, as any other skip
-# for want of a tool. A bash stand-in that reports 3.2 is first on PATH.
+# A skip where bash is older than 4.3 is refused there too, as any other skip for want of a
+# tool. A bash stand-in that reports 3.2 is first on PATH.
 FLOOR_SKIP='only runs where bash is 4.3 or later, which lib/bash needs; make setup-check says how to get it'
 
 @test "a skip for a bash older than 4.3 fails the check, where bash is older too" {
@@ -123,7 +123,8 @@ pytest_report() {
 }
 
 # Each allowed reason is matched whole, anchored at both ends: a reason that ends with an allowed
-# phrase ("jq missing; only runs on hosts without bash") once passed because bash was installed.
+# phrase ("jq missing; only runs on hosts without bash") would otherwise pass where bash is
+# installed.
 
 @test "a reason that ends like the hosts-without form but says a tool is missing fails" {
   run bash "$CHECK" <<< $'1..1\nok 1 two # skip jq missing; only runs on hosts without bash'

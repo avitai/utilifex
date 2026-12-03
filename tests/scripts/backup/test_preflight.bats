@@ -138,9 +138,9 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 }
 
 @test "preflight: free space is read past a file system name holding spaces" {
-  # The reviewer's case: "10 MiB available ... PREFLIGHT OK" with 1 MiB free. POSIX df -P:
+  # Read as field 4, this gives "10 MiB available ... PREFLIGHT OK" with 1 MiB free. POSIX df -P:
   # "%s %d %d %d %d%% %s\n", <file system name>, <total space>, <space used>, <space free>,
-  # <percentage used>, <file system root>; awk's $4 was the used space here.
+  # <percentage used>, <file system root>; awk's $4 is the used space here.
   stand_in df "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
 printf 'fs name 20480 10240 1024 91%% %s\n' \"$DEST\""
   run "$SCRIPT" --dest "$DEST" --min-free 5M
@@ -172,7 +172,7 @@ printf '/dev/x 20480 10240 1024 91%% /mnt/backup disk 2\n'"
 }
 
 @test "preflight: a restic lock listing that is not lock IDs is status 2, not locks" {
-  # `restic list` prints one full ID a line (measured, restic 0.16.4: 64 hex digits).
+  # `restic list` prints one full ID a line (restic 0.16.4: 64 hex digits).
   stand_in restic 'printf "Fatal: something odd\n"'
   RESTIC_PASSWORD=x run "$SCRIPT" --dest "$DEST" --no-free-check --tool restic \
     --repo "$TEST_TMPDIR/repo"

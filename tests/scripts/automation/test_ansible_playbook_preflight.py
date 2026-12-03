@@ -164,7 +164,7 @@ def test_a_playbook_syntax_error_is_a_finding_other_failures_status_two(tmp_path
 def test_a_timeout_too_large_to_wait_for_is_a_usage_error(tmp_path: Path) -> None:
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("web1\n", encoding="utf-8")
-    # 2^63 reached subprocess's wait and raised OverflowError, a traceback with exit 1.
+    # 2^63 overflows subprocess's wait (OverflowError): it must be refused as a usage error.
     result = run_script(SCRIPT_PATH, "--inventory", str(inventory), "--timeout", str(2**63))
 
     assert result.returncode == 2
@@ -190,7 +190,7 @@ def test_a_path_too_long_for_the_system_is_named_not_a_traceback(
     tmp_path: Path, args: list[str]
 ) -> None:
     # stat(2) fails with ENAMETOOLONG past NAME_MAX; Path.is_file() raises it rather than
-    # answering False, and the run ended in a traceback.
+    # answering False, so the run must catch it rather than end in a traceback.
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("[all]\nlocalhost\n", encoding="utf-8")
     long = str(tmp_path / ("a" * 5000))

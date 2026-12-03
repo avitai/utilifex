@@ -22,7 +22,7 @@ teardown() { utilifex_test_teardown; }
 report() { cat "$TEST_TMPDIR/r.json"; }
 # findings: the report's errors and warnings, one a line: what it found about each port. An
 # absent port is looked for here, not in the whole report, which also holds the run's time (its
-# log file is named for it): "443" was found in a log file written at 14:43.
+# log file is named for it): a log file written at 14:43 holds "443".
 findings() { jq -r '.errors[], .warnings[]' "$TEST_TMPDIR/r.json"; }
 
 # audit FILE: run the auditor on $POLICY and the ruleset FILE.

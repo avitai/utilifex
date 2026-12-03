@@ -82,7 +82,7 @@ make_remote_fixture() {
   printf '%s' "$TEST_TMPDIR/work"
 }
 
-# The reviewer's case: the remote's `feature` is someone else's branch, holding their commit;
+# The remote's `feature` is someone else's branch, holding their commit;
 # the clone's own `feature` was started from origin/main, so its upstream is origin/main, and a
 # plain fetch has made origin/feature current. Prints the clone's path.
 make_shared_name_fixture() {
@@ -191,7 +191,7 @@ teardown() { utilifex_test_teardown; }
 @test "rebase: a --max-conflicts that is not an integer exits 2 and is never evaluated" {
   repo="$(make_clean_fixture)"
   cd "$repo"
-  # Bash arithmetic evaluates an array subscript, so this ran `touch` when compared with (( )).
+  # Bash arithmetic evaluates an array subscript, so this would run `touch` if compared with (( )).
   # shellcheck disable=SC2016 # the command substitution is the attack text, not the test's own
   run "$SCRIPT" --dry-run --max-conflicts 'x[$(touch "$TEST_TMPDIR/pwned")]'
   [ "$status" -eq 2 ]
@@ -319,10 +319,10 @@ teardown() { utilifex_test_teardown; }
 }
 
 @test "rebase: --force-push-with-lease refuses a branch whose upstream is not REMOTE/BRANCH" {
-  # The reviewer's case. git-push(1): "--force-with-lease alone, without specifying the
+  # git-push(1): "--force-with-lease alone, without specifying the
   # details, will protect all remote refs that are going to be updated by requiring their
   # current value to be the same as the remote-tracking branch" for each. Once a fetch has made
-  # origin/feature current, that protects nothing: the push replaced their commit.
+  # origin/feature current, that protects nothing: the push would replace their commit.
   cd "$(make_shared_name_fixture)"
   their_tip="$(git -C "$TEST_TMPDIR/remote.git" rev-parse feature)"
   before="$(git rev-parse HEAD)"
@@ -386,7 +386,7 @@ teardown() { utilifex_test_teardown; }
 }
 
 @test "rebase: by default a branch inside the rebased range is left where it is" {
-  # The reviewer's case: --update-refs was passed unasked and moved colleague-wip.
+  # --update-refs is never passed unasked: it would move colleague-wip.
   repo="$(make_inner_branch_fixture)"
   cd "$repo"
   wip="$(git rev-parse colleague-wip)"

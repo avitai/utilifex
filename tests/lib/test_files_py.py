@@ -120,7 +120,7 @@ def test_utf8_stream_can_carry_other_bytes_through_when_asked() -> None:
 @pytest.mark.usefixtures("umask_022")
 def test_a_replaced_output_keeps_its_mode(tmp_path: Path) -> None:
     # os.replace renames the new file over the old one, so the old inode's mode is lost unless
-    # it is copied: an existing 0600 output came back 0644.
+    # it is copied: an existing 0600 output would come back 0644.
     target = tmp_path / "out.txt"
     target.write_text("old\n", encoding="utf-8")
     target.chmod(0o600)

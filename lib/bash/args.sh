@@ -348,8 +348,8 @@ require_number() {
   exit 2
 }
 
-# The ordering cron-doctor.sh, compose-lint.sh and image-vuln-scan.sh each kept
-# a private copy of: one scale for lint levels and one for vulnerability levels.
+# The one ordering cron-doctor.sh, compose-lint.sh and image-vuln-scan.sh share: one
+# scale for lint levels and one for vulnerability levels.
 severity_rank() {
   case "${1,,}" in
     critical) printf '50\n' ;;

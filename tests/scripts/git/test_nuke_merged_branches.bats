@@ -108,8 +108,8 @@ teardown() { utilifex_test_teardown; }
 }
 
 @test "nuke: -- ends the options, as the documented rule says" {
-  # docs/style.md and lib/bash/args.sh: options are read "anywhere before --"; it was refused as
-  # "Unknown arg: --".
+  # docs/style.md and lib/bash/args.sh: options are read "anywhere before --"; it is never refused
+  # as "Unknown arg: --".
   repo="$(make_fixture_repo)"
   cd "$repo"
   run "$SCRIPT" --dry-run --

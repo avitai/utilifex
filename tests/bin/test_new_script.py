@@ -183,7 +183,7 @@ def _tree(directory: Path) -> list[str]:
 def test_a_name_or_category_that_is_not_one_word_of_kebab_case_writes_nothing(
     tmp_path: Path, category: str, name: str
 ) -> None:
-    # The help promises "kebab-case basename"; "../escape" wrote outside --root.
+    # The help promises "kebab-case basename"; "../escape" would write outside --root.
     (tmp_path / "root").mkdir()
     # "--" ends the options, so a name beginning with "-" reaches the name check.
     separator = ["--"] if name.startswith("-") else []

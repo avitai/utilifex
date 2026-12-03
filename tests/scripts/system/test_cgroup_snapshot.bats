@@ -10,7 +10,7 @@
 # - a controller's files appear only where it is enabled: "enabling it creates the
 #   controller's interface files in the child cgroups."
 # - cpu.pressure, memory.pressure, io.pressure: "Shows pressure stall information"; the
-#   root cgroup on this host (6.8) holds them, as kernels built without PSI do not.
+#   root cgroup of a 6.8 kernel holds them, as kernels built without PSI do not.
 
 load '../../_helpers.bash'
 
@@ -78,7 +78,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   assert_contains "$output" "--cgroup-root requires a value"
 }
 
-# Control: the old script refused a tree without cgroup.controllers too.
 @test "cgroup-snapshot: missing cgroup.controllers (v1) is rejected" {
   linux_only
   mkdir -p "$TEST_TMPDIR/fakecg"
@@ -88,7 +87,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   [[ "$output" == *"v2 not detected"* ]]
 }
 
-# Control: the old script refused a missing cgroup too.
 @test "cgroup-snapshot: nonexistent cgroup path errors" {
   linux_only
   run "$SCRIPT" --cgroup-root "$ROOT" --cgroup does/not/exist --duration 0
@@ -129,7 +127,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   assert_equal "$(cat "$SLEEP_CALLS")" "$(printf '0.4\n0.4')"
 }
 
-# Control: the old script passed this too.
 @test "cgroup-snapshot: a run always takes at least one sample" {
   fake_cgroup app.slice 4096
   with_stand_in_sleep
@@ -140,7 +137,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   [ ! -s "$SLEEP_CALLS" ]
 }
 
-# Control: the old script passed this too.
 @test "cgroup-snapshot: the summary reports memory first, last, peak and the CPU used" {
   fake_cgroup app.slice 4096
   printf 'printf "8192\\n" > "%s"; printf "usage_usec 70\\nuser_usec 40\\nsystem_usec 30\\n" > "%s"\n' \
@@ -215,8 +211,8 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
 }
 
 @test "cgroup-snapshot: a first sample that fails leaves an existing --ndjson as it was" {
-  # A series with no sample is not a partial series: the empty file the samples would have been
-  # appended to was renamed over a complete series from an earlier run.
+  # A series with no sample is not a partial series: the empty file the samples would be
+  # appended to must not be renamed over a complete series from an earlier run.
   fake_cgroup app.slice 4096
   printf 'nonsense\n' > "$ROOT/app.slice/cpu.pressure"
   printf '{"seq":1}\n' > "$TEST_TMPDIR/cg.ndjson"
@@ -241,7 +237,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   assert_contains "$(cat "$TEST_TMPDIR/r.json")" "the series is partial"
 }
 
-# Control: the old script printed the same dry-run plan.
 @test "cgroup-snapshot: dry-run writes a dry-run report" {
   fake_cgroup app.slice 4096
   with_stand_in_sleep
@@ -252,7 +247,6 @@ print(json.dumps(json.loads(open(sys.argv[1]).readline())[sys.argv[2]]))' "$TEST
   [ ! -s "$SLEEP_CALLS" ]
 }
 
-# Control: the old script wrote this name as valid JSON too.
 @test "cgroup-snapshot: a cgroup name with a backslash is written as valid JSON" {
   # systemd escapes '-' inside unit names as '\x2d', so names like this exist on real hosts.
   local name='system-systemd\x2dfsck.slice'
@@ -269,7 +263,7 @@ print(json.loads(open(sys.argv[1]).readline())["cgroup"])' "$TEST_TMPDIR/cg.ndjs
 
 @test "cgroup-snapshot: an --ndjson that is a symbolic link or a FIFO is refused, its target untouched" {
   # The series is written through lib/bash/files.sh, which refuses both; a plain redirection
-  # truncated the link's target and wrote the samples there.
+  # would truncate the link's target and write the samples there.
   fake_cgroup app.slice 4096
   with_stand_in_sleep
   printf 'keep\n' >"$TEST_TMPDIR/target"
@@ -310,8 +304,8 @@ print(json.loads(open(sys.argv[1]).readline())["cgroup"])' "$TEST_TMPDIR/cg.ndjs
 }
 
 # The time of each sample is read with now_epoch (lib/bash/portable.sh), which holds date(1)'s
-# output to a whole number: a date that exits 0 printing nothing once put an empty "ts_unix" into
-# a line that is not JSON, and the run exited 0.
+# output to a whole number: a date that exits 0 printing nothing would otherwise put an empty
+# "ts_unix" into a line that is not JSON, and the run would exit 0.
 
 @test "cgroup-snapshot: a clock that prints nothing at a sample ends the run with 2, no bad line" {
   fake_cgroup app.slice 4096

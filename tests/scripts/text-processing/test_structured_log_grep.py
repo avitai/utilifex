@@ -43,7 +43,7 @@ def _msgs(lines: list[str]) -> list[str]:
     return [json.loads(line)["msg"] for line in lines]
 
 
-# Controls: the old script passed the next five too; they guard the filter's basic job.
+# Controls: the next five guard the filter's basic job.
 
 
 def test_help_exits_zero() -> None:
@@ -91,7 +91,7 @@ def test_json_out_keeps_json_types_and_decodes_logfmt_quotes() -> None:
 
 
 def test_the_name_ends_at_the_first_operator() -> None:
-    # Control: the old script split this way too. `url=a=~b` is url equal to "a=~b".
+    # `url=a=~b` is url equal to "a=~b".
     log = '{"url":"a=~b"}\n{"url":"a"}\n'
     code, lines, _ = _grep(log, "--field", "url=a=~b")
     assert code == 0
@@ -99,21 +99,18 @@ def test_the_name_ends_at_the_first_operator() -> None:
 
 
 def test_truthy_takes_no_value() -> None:
-    # Control: the old script refused this too.
     code, _, err = _grep(LOG, "--field", "msg~foo")
     assert code == 2
     assert "Traceback" not in err
 
 
 def test_an_invalid_regex_is_a_usage_error() -> None:
-    # Control: the old script refused this too.
     code, _, err = _grep(LOG, "--field", "msg=~[unbalanced")
     assert code == 2
     assert "regex" in err
 
 
 def test_a_clause_with_no_name_is_a_usage_error() -> None:
-    # Control: the old script refused this too.
     code, _, _ = _grep(LOG, "--field", "=x")
     assert code == 2
 

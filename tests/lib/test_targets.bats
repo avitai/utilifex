@@ -157,8 +157,8 @@ refused() {
 }
 
 # remote_refusal SPEC: the host, user or remote name a remote path hands to ssh, rsync, rclone,
-# restic or borg. rsync passes the host as ssh's first argument (measured with rsync 3.2.8 and a
-# recording -e command: `-d '-oProxyCommand=touch M:/x'` ran `ssh '-oProxyCommand=touch M' ...`),
+# restic or borg. rsync passes the host as ssh's first argument (rsync 3.2.8, seen through a
+# recording -e command: `-d '-oProxyCommand=touch M:/x'` runs `ssh '-oProxyCommand=touch M' ...`),
 # where ssh reads it as an option. A host is held to parse_host_port's rule; a name that may be
 # an rclone remote (remote:path, remote,opt=x:path, no user, no brackets) may also hold a space
 # inside it (rclone docs, "Valid remote names": "May contain number, letter, _, -, . and

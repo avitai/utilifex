@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2034  # SCRIPT, REPO and SRC are read by the tests bats generates.
 # Tests for scripts/backup/snapshot.sh. restic and borg are stand-ins first on PATH that record
-# their arguments (borg is not installed on the development host), so no repository is touched.
+# their arguments (so borg need not be installed), and no repository is touched.
 
 load '../../_helpers.bash'
 
@@ -212,7 +212,6 @@ _not_ran() {
   [ "$status" -eq 130 ]
 }
 
-# Control: the script before this change also exited 2 here.
 @test "snapshot (control): a missing tool is status 2" {
   rm -f "$TEST_TMPDIR/bin/borg"
   if PATH="/usr/bin:/bin" command -v borg >/dev/null; then
@@ -224,9 +223,9 @@ _not_ran() {
 }
 
 @test "snapshot: --preflight aborts on a preflight finding (preflight exit 1)" {
-  # The snapshot was not taken, so the run ends with status 2 whatever preflight found. Before
-  # this change preflight exited 2 for a finding; now it exits 1, and this test is what holds the
-  # snapshot back on a 1, which the old script let through as a warning.
+  # The snapshot is not taken, so the run ends with status 2 whatever preflight found.
+  # Preflight exits 1 for a finding, and this test holds the snapshot back on a 1 rather than
+  # letting it through as a warning.
   unset RESTIC_PASSWORD RESTIC_PASSWORD_FILE RESTIC_PASSWORD_COMMAND
   run "$SCRIPT" --tool restic --repo "$REPO" --source "$SRC" --preflight \
     --json-report="$TEST_TMPDIR/r.json"

@@ -117,7 +117,7 @@ capture() {
 # contains a single colon (:) separator after a host specification"; rclone(1), "Syntax of
 # remote paths": "/path/to/dir This refers to the local file system", "remote:path/to/dir This
 # refers to a directory path/to/dir on remote:", and remote names "May only contain 0-9, A-Z,
-# a-z, _, -, . and space", so no name holds a "/". Measured with rsync 3.2.8 and rclone 1.60.1:
+# a-z, _, -, . and space", so no name holds a "/". rsync 3.2.8 and rclone 1.60.1:
 # both read "./d:1", "/abs/d:1" and "a/b:c" as local paths and "d:1", "user@h:x" and "[::1]:x"
 # as remote. The rule is theirs: a colon with no "/" before it makes a path remote.
 

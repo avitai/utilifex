@@ -101,7 +101,7 @@ def test_a_slowdown_under_the_absolute_noise_floor_is_not_a_regression(tmp_path:
 
 
 def test_a_baseline_mean_of_zero_is_refused_not_dropped(tmp_path: Path) -> None:
-    # A change from 0 s to 5 s has no percentage; leaving the command out passed the gate.
+    # A change from 0 s to 5 s has no percentage; leaving the command out would pass the gate.
     base = _write(tmp_path / "b.json", ("foo", 0.0))
     cur = _write(tmp_path / "c.json", ("foo", 5.0))
     code, payload = _run(tmp_path, base, cur)
@@ -238,7 +238,7 @@ def test_the_header_examples_paste_into_a_shell(tmp_path: Path) -> None:
 # all command invocations", `pub exit_codes: Vec<Option<i32>>`, always written (no
 # skip_serializing_if), null for a run a signal ended. A run of a command that failed (with
 # --ignore-failure, say) times the failure, not the command, so its mean is not compared: a
-# command that failed fast read as a speed-up.
+# command that failed fast would read as a speed-up.
 @pytest.mark.parametrize(
     "exit_codes",
     [[0, 1], [2], [0, None], [], None, "0", [True], [0.0]],

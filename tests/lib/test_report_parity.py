@@ -147,7 +147,7 @@ def test_repo_root_resolves_correctly() -> None:
 
 
 def test_both_emit_the_mode_a_plain_redirection_gives(tmp_path: Path) -> None:
-    """Measured before the fix under umask 022: both wrote 0600, a plain `>` writes 0644."""
+    """Under umask 022 a plain `>` writes 0644, and both writers give a report that mode."""
     previous = os.umask(0o022)
     try:
         _emit_bash_report(tmp_path / "bash.json")
@@ -253,8 +253,9 @@ report_emit "{target}"
 
 
 # One canonical rule for a count in both writers: a whole number in its one spelling, within
-# the 64-bit bound bash arithmetic keeps. "-0", "1.50" and a 20-digit decimal once came out
-# differently from the two (Python read "1.50" as 1.5 and "-0" as 0, bash kept the text).
+# the 64-bit bound bash arithmetic keeps. Without it "-0", "1.50" and a 20-digit decimal would
+# come out differently from the two (Python reads "1.50" as 1.5 and "-0" as 0, bash keeps the
+# text).
 _COUNTS_REFUSED = [
     b"-0",
     b"1.50",

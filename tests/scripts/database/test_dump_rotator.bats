@@ -151,8 +151,8 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 }
 
 @test "dump-rotator: a file name with a newline never deletes a file outside --path" {
-  # The old listing was one line per file: this name split into a second line that read as
-  # "mtime 0, size 7, path precious.txt", relative to the working directory, and deleted it.
+  # In a listing of one line per file, this name splits into a second line that reads as
+  # "mtime 0, size 7, path precious.txt", relative to the working directory, and deletes it.
   printf 'keep me' >"$TEST_TMPDIR/precious.txt"
   _old_dumps "$TEST_TMPDIR/d" 2
   printf 'fake' >"$TEST_TMPDIR/d/evil"$'\n''0 7 precious.txt'
@@ -214,7 +214,7 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 }
 
 @test "dump-rotator (control): a symbolic link matching the pattern is left with its target" {
-  # find -type f does not match a link; this passed before the rewrite as well. man find, -H:
+  # find -type f does not match a link. man find, -H:
   # "Do not follow symbolic links, except while processing the command line arguments. When
   # find examines or prints information about files, the information used shall be taken from
   # the properties of the symbolic link itself."
@@ -229,7 +229,7 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 
 @test "dump-rotator: a --keep-count past 2^63 - 1 is a usage error and deletes nothing" {
   _old_dumps "$TEST_TMPDIR/d" 5
-  # 2^63 wraps to a negative number in bash arithmetic, which kept nothing.
+  # 2^63 wraps to a negative number in bash arithmetic, which would keep nothing.
   run "$SCRIPT" --path "$TEST_TMPDIR/d" --keep-count 9223372036854775808 --apply
   [ "$status" -eq 2 ]
   [[ "$output" == *"--keep-count"* ]]
@@ -271,8 +271,8 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 }
 
 @test "dump-rotator: a --keep-time too large to count in seconds is refused and deletes nothing" {
-  # DAYS * 86400 seconds past 2^63 - 1 wrapped in bash arithmetic: 2^63 - 1 days, meant as
-  # "keep everything", made the cutoff a date in the future and deleted every file but the newest.
+  # DAYS * 86400 seconds past 2^63 - 1 wraps in bash arithmetic: 2^63 - 1 days, meant as "keep
+  # everything", would make the cutoff a date in the future and delete every file but the newest.
   _old_dumps "$TEST_TMPDIR/d" 3
   for days in 9223372036854775807 106751991167301 9223372036854775808 18446744073709551616; do
     run "$SCRIPT" --path "$TEST_TMPDIR/d" --keep-time "$days" --apply
@@ -303,7 +303,7 @@ _report() { cat "$TEST_TMPDIR/r.json"; }
 }
 
 @test "dump-rotator: a --json-report it could not write is refused before anything is deleted" {
-  # The report is written last; checked only then, the run deleted files and then exited 2.
+  # The report is written last; checked only then, the run would delete files and then exit 2.
   _old_dumps "$TEST_TMPDIR/d" 5
   local before
   before="$(tree_snapshot "$TEST_TMPDIR/d")"

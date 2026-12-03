@@ -33,8 +33,8 @@ POLICY
 }
 
 # audit: run the auditor on $CONFIG reading the file itself (--no-sshd), with a
-# report in $TEST_TMPDIR/r.json. A test marked "(control)" checks behaviour the script
-# had before --no-sshd existed.
+# report in $TEST_TMPDIR/r.json. A test marked "(control)" checks a baseline of the
+# file reader that every change must keep.
 audit() {
   run "$SCRIPT" --config "$CONFIG" --no-sshd --json-report="$TEST_TMPDIR/r.json"
 }
@@ -220,7 +220,7 @@ report() { cat "$TEST_TMPDIR/r.json"; }
 
 @test "sshd-config-auditor: Key=value is read as sshd reads it" {
   # OpenSSH 9.6 sshd -G reads "PasswordAuthentication=yes" and "X11Forwarding = no" as
-  # those values (checked on this machine).
+  # those values.
   {
     printf 'PermitRootLogin=no\nPermitEmptyPasswords = no\nX11Forwarding =no\n'
     printf 'KbdInteractiveAuthentication no\nPasswordAuthentication=yes\n'
@@ -379,7 +379,7 @@ clean_effective() {
   # sshd(8): -C "Specify the connection parameters to use for the -T extended test mode. If
   # provided, any Match directives in the configuration file that would apply are applied
   # before the configuration is written to standard output." OpenSSH 9.6 prints
-  # passwordauthentication yes for this file with -C user=backup (checked on this machine).
+  # passwordauthentication yes for this file with -C user=backup.
   clean_effective >"$TEST_TMPDIR/global"
   clean_effective yes >"$TEST_TMPDIR/backup"
   fake_sshd "if [[ \$1 == -T ]]; then cat '$TEST_TMPDIR/backup'; else cat '$TEST_TMPDIR/global'; fi"

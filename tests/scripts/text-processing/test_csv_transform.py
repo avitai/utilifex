@@ -31,7 +31,7 @@ def _report(tmp_path: Path, stdin: str, *args: str) -> tuple[int, dict[str, Any]
     return result.returncode, payload
 
 
-# Controls: the old script passed the next six too; they guard each option's basic job.
+# Controls: the next six guard each option's basic job.
 
 
 def test_help_exits_zero() -> None:
@@ -95,7 +95,7 @@ def test_where_splits_at_the_first_operator() -> None:
 
 
 def test_where_reads_a_column_that_select_leaves_out() -> None:
-    # --where names input columns; filtering after --select dropped every row.
+    # --where names input columns; filtering after --select would drop every row.
     code, rows, _ = _run(PEOPLE, "--select", "id", "--where", "age>=18")
     assert code == 0
     assert rows == ["id", "1"]
@@ -127,13 +127,11 @@ def test_a_numeric_comparison_with_a_value_that_is_not_a_number_is_a_usage_error
     assert code == 2
 
 
-# Control: the old script passed this too.
 def test_a_where_with_no_column_name_is_a_usage_error() -> None:
     code, _, _ = _run(PEOPLE, "--where", "=x")
     assert code == 2
 
 
-# Control: the old script passed this too.
 def test_cast_int_float_and_bool() -> None:
     stdin = "a,b,c\n25.7,1e2,yes\n12345678901234567890,x,0\n"
     code, rows, _ = _run(stdin, "--cast", "a=int", "--cast", "b=float", "--cast", "c=bool")
@@ -201,8 +199,8 @@ def test_an_output_file_gets_the_mode_the_umask_gives(tmp_path: Path) -> None:
 
 
 def test_stdin_that_is_not_utf8_exits_2_in_the_c_locale() -> None:
-    # Python reads standard input with surrogateescape in the C locale, so the bad byte used to
-    # pass through there while the same input failed under a UTF-8 locale.
+    # Python reads standard input with surrogateescape in the C locale, so the bad byte would
+    # pass through there while the same input fails under a UTF-8 locale.
     import sys  # noqa: PLC0415
 
     env = {**os.environ, "LC_ALL": "C", "LANG": "C"}

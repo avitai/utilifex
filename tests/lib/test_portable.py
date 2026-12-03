@@ -60,7 +60,7 @@ def test_is_local_recognizes_remote_paths() -> None:
 # rsync(1), GENERAL: the remote-shell transport "is used whenever the source or destination path
 # contains a single colon (:) separator after a host specification"; rclone(1), "Syntax of
 # remote paths" and "Valid remote names" ("May only contain 0-9, A-Z, a-z, _, -, . and space"):
-# no remote name holds a "/". Measured with rsync 3.2.8 and rclone 1.60.1: a "/" before the first
+# no remote name holds a "/". With rsync 3.2.8 and rclone 1.60.1, a "/" before the first
 # colon makes a path local, a colon with no "/" before it makes it remote.
 LOCAL_PATHS = ("./d:1", "/abs/d:1", "/abs/d:1/sub", "a/b:c", "./a:b", "plain", "")
 REMOTE_PATHS = (

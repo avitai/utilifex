@@ -276,13 +276,13 @@ stand_in_rsync() {
 }
 
 # rsync hands the host of a host:path destination to the remote shell as its first argument
-# (measured with rsync 3.2.8 and a recording -e command), where ssh reads a host beginning with
+# (rsync 3.2.8, seen through a recording -e command), where ssh reads a host beginning with
 # "-" as an option: `-d '-oProxyCommand=touch M:/x'` would run `touch M`. The host is refused
 # before rsync runs (remote_refusal, lib/bash/targets.sh).
 
 @test "rsync-resumable: a destination host beginning with a dash never reaches ssh or rsync" {
-  # Run from the test's directory, where `touch MARKER` would land. Before the refusal the
-  # stand-in ssh was called with "-oProxyCommand=touch MARKER" as its first word.
+  # Run from the test's directory, where `touch MARKER` would land. Without the refusal the
+  # stand-in ssh would be called with "-oProxyCommand=touch MARKER" as its first word.
   stand_in ssh 'exit 255'
   PATH="$TEST_TMPDIR/bin:$PATH" run "$SCRIPT" -s "$SRC/" -d '-oProxyCommand=touch MARKER:/x' -e "$EX"
   [ "$status" -eq 2 ]
@@ -296,7 +296,7 @@ stand_in_rsync() {
 }
 
 # rsync(1), GENERAL: a path is remote when it "contains a single colon (:) separator after a host
-# specification"; a "/" before the colon makes it a local path (measured: rsync 3.2.8 copies to
+# specification"; a "/" before the colon makes it a local path (rsync 3.2.8 copies to
 # "./d:1/" and "/abs/d:1/" locally), so the local checks apply to it.
 
 @test "rsync-resumable: a local destination with a colon in its name gets the local checks" {

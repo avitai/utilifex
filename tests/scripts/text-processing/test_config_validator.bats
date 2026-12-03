@@ -62,7 +62,6 @@ report() {
 }
 
 @test "config-validator: --help mentions formats" {
-  # Control: the old script passed this too.
   run "$SCRIPT" --help
   [ "$status" -eq 0 ]
   [[ "$output" == *"--path"* ]]
@@ -82,14 +81,12 @@ report() {
 }
 
 @test "config-validator: empty dir reports zero" {
-  # Control: the old script passed this too.
   run "$SCRIPT" --path "$TREE" --json-report="$TEST_TMPDIR/r.json"
   [ "$status" -eq 0 ]
   [[ "$(report)" == *'"files_found": 0'* ]]
 }
 
 @test "config-validator: valid and invalid JSON and TOML" {
-  # Control: the old script passed this too.
   echo '{"a": 1, "b": [1, 2]}' > "$TREE/good.json"
   printf '[server]\nport = 8080\n' > "$TREE/good.toml"
   echo '{"a": 1, "b": [1, 2,]}' > "$TREE/bad.json"
@@ -103,7 +100,6 @@ report() {
 }
 
 @test "config-validator: --include-pattern narrows scope" {
-  # Control: the old script passed this too.
   echo '{"a": 1}' > "$TREE/good.json"
   echo '[broken' > "$TREE/bad.toml"
   run "$SCRIPT" --path "$TREE" --include-pattern '*.json' --json-report="$TEST_TMPDIR/r.json"
@@ -112,7 +108,6 @@ report() {
 }
 
 @test "config-validator: dry-run lists files only" {
-  # Control: the old script passed this too.
   echo '{bad' > "$TREE/bad.json"
   run "$SCRIPT" --path "$TREE" --dry-run --json-report="$TEST_TMPDIR/r.json"
   [ "$status" -eq 0 ]
@@ -120,7 +115,7 @@ report() {
 }
 
 @test "config-validator: files under a skipped directory name are not validated" {
-  # Control: the old script passed this too; it guards the skip list.
+  # Control: it guards the skip list.
   mkdir -p "$TREE/node_modules/pkg" "$TREE/node_modules_old"
   echo '{bad' > "$TREE/node_modules/pkg/bad.json"
   echo '{"a": 1}' > "$TREE/node_modules_old/good.json"
@@ -130,7 +125,6 @@ report() {
 }
 
 @test "config-validator: a --path inside a directory with a skipped name is still validated" {
-  # Control: the old script passed this too.
   mkdir -p "$TEST_TMPDIR/site/project"
   echo '{bad' > "$TEST_TMPDIR/site/project/bad.json"
   run "$SCRIPT" --path "$TEST_TMPDIR/site/project" --json-report="$TEST_TMPDIR/r.json"
@@ -156,7 +150,7 @@ exit 1"
   [ "$status" -eq 1 ]
   [[ "$(report)" == *'"files_found": 1'* ]]
   [[ "$(report)" == *'"failed": 1,'* ]]
-  # The parser read the file: the old script split the name and failed to open "lines.json".
+  # The parser reads the file: split at its newline, the name would be a missing "lines.json".
   assert_contains "$(report)" 'two\nlines.json: JSONDecodeError'
 }
 
@@ -198,7 +192,6 @@ exit "${XMLLINT_RC:-4}"'
 }
 
 @test "config-validator: a YAML file of several documents is valid" {
-  # Control: the old script passed this too.
   printf 'a: 1\n---\nb: 2\n' > "$TREE/manifests.yaml"
   bin_without_validators
   run_tree
@@ -208,7 +201,7 @@ exit "${XMLLINT_RC:-4}"'
 
 @test "config-validator: YAML under an interpreter without PyYAML cannot be validated, exit 2" {
   # The clone's real interpreter with -S, which leaves out site-packages and PyYAML with it: an
-  # environment synced from a lock older than the one that made PyYAML a runtime dependency.
+  # environment synced from a lock that lacks PyYAML.
   printf 'a: 1\n' > "$TREE/a.yaml"
   echo '{"a": 1}' > "$TREE/a.json"
   fake_clone "exec $(printf '%q' "$UTILIFEX_REPO_ROOT/.venv/bin/python") -S \"\$@\""
@@ -338,7 +331,7 @@ exit 0'
 
 @test "config-validator: the reason a file is invalid comes first, however long its path" {
   # The parser's message is kept to 200 characters; PyYAML's own puts the file's name, twice,
-  # before the duplicate key, so a long TMPDIR cut the reason off.
+  # before the duplicate key, so a long TMPDIR would cut the reason off.
   local deep
   deep="$TREE/$(printf 'd%.0s' {1..120})/$(printf 'e%.0s' {1..120})"
   mkdir -p "$deep"

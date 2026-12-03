@@ -28,11 +28,11 @@ exec $real \"\$@\""
 }
 
 # fake_openssl: an openssl that answers the subcommands the script uses, in the formats the
-# real one prints (checked against OpenSSL 3.6.4 and 3.0.13):
+# real one prints (OpenSSL 3.6.4 and 3.0.13):
 #   crl2pkcs7 -nocrl -certfile FILE -out OUT  writes to OUT a PKCS7 holding every certificate
 #     FILE holds, whatever text surrounds them (an s_client transcript), the BEGIN line read as
 #     the real one reads it: "CERTIFICATE", "X509 CERTIFICATE" or "TRUSTED CERTIFICATE", with
-#     or without trailing spaces (measured with both versions); "error opening the file" and
+#     or without trailing spaces (both versions); "error opening the file" and
 #     status 1 for a FILE it cannot open. FAKE_CRL2PKCS7=empty makes it exit 0 having written
 #     nothing.
 #   pkcs7 -print_certs -in P7 -out OUT  writes to OUT, for each certificate, "subject=...",
@@ -191,7 +191,7 @@ IN_2_DAYS='Jan 17 08:00:00 2027 GMT'
 }
 
 @test "cert-expiry-monitor: a certificate inside --warn-days is a warning and exits 1 (control)" {
-  # Replaces a test that skipped without openssl: the stand-in makes it run everywhere.
+  # The stand-in openssl makes this run on any machine, openssl installed or not.
   cert "$IN_5_DAYS" >"$TEST_TMPDIR/c.pem"
   PATH="$TEST_TMPDIR/bin:$PATH" run "$SCRIPT" --file "$TEST_TMPDIR/c.pem" --warn-days 30 \
     --json-report="$TEST_TMPDIR/r.json"
@@ -470,10 +470,11 @@ exec $real \"\$@\""
   [[ "$output" == *"OK   remote example.test:443 (365d remaining)"* ]]
 }
 
-# A certificate whose BEGIN line the old reader did not match exactly (a trailing space, the
-# older "X509 CERTIFICATE" label, or "TRUSTED CERTIFICATE") was skipped, and the bundle
-# reported "OK (399d)". openssl reads all three (OpenSSL 3.6.4 and 3.0.13: `openssl
-# crl2pkcs7 -nocrl -certfile` on each listed both certificates), so it enumerates them.
+# A certificate whose BEGIN line is not the plain one (a trailing space, the older
+# "X509 CERTIFICATE" label, or "TRUSTED CERTIFICATE") is no less a certificate: a reader that
+# matched the line exactly would skip it and report the bundle "OK (399d)". openssl reads all
+# three (OpenSSL 3.6.4 and 3.0.13: `openssl crl2pkcs7 -nocrl -certfile` on each lists both
+# certificates), so it enumerates them.
 @test "cert-expiry-monitor: an expired certificate under a BEGIN line openssl reads is judged" {
   local begin
   for begin in '-----BEGIN CERTIFICATE----- ' '-----BEGIN X509 CERTIFICATE-----' \

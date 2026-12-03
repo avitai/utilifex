@@ -225,8 +225,8 @@ def test_multi_line_update_without_where_is_info(tmp_path: Path) -> None:
 
 
 def test_multi_line_update_with_where_is_clean(tmp_path: Path) -> None:
-    """Control: the WHERE on a later line of the statement keeps it bounded. This passed before
-    the comment scanner was rewritten as well; it guards the rule's statement span."""
+    """Control: the WHERE on a later line of the statement keeps it bounded. It guards the
+    rule's statement span."""
     sql = "SET lock_timeout = '5s';\nUPDATE t SET\n  a = 1\nWHERE id = 5;\n"
     assert "PG-UNBOUNDED-UPDATE" not in _codes(tmp_path, sql)
 
@@ -267,8 +267,8 @@ def _run_cli(tmp_path: Path, *files: tuple[str, str]) -> tuple[int, dict[str, ob
 
 
 def test_comment_markers_inside_string_literals_are_text(tmp_path: Path) -> None:
-    """A `/*` inside a quoted string starts no comment: read as one, it hid the CREATE INDEX
-    between it and the `*/` of a later string."""
+    """A `/*` inside a quoted string starts no comment: read as one, it would hide the CREATE
+    INDEX between it and the `*/` of a later string."""
     sql = "SET lock_timeout = '5s';\nSELECT '/*';\nCREATE INDEX i ON t (c);\nSELECT '*/';\n"
     rc, payload, _ = _run_cli(tmp_path, ("V001.sql", sql))
     assert rc == 1
@@ -306,9 +306,8 @@ def test_an_unreadable_file_is_status_two_after_the_others(tmp_path: Path) -> No
 
 
 def test_dollar_quoted_bodies_are_text(tmp_path: Path) -> None:
-    """A quote inside a dollar-quoted body opens no string. The old comment stripper tracked no
-    quotes at all and passed this too; it guards the scanner's dollar-quote handling, without
-    which the stray quote would swallow the rest of the file."""
+    """A quote inside a dollar-quoted body opens no string. It guards the scanner's
+    dollar-quote handling, without which the stray quote would swallow the rest of the file."""
     sql = (
         "SET lock_timeout = '5s';\n"
         "CREATE FUNCTION f() RETURNS text AS $body$ SELECT 'don''t' || $body$ LANGUAGE sql;\n"
@@ -417,7 +416,7 @@ def test_a_path_too_long_for_the_system_is_named_not_a_traceback(
     tmp_path: Path, args: list[str]
 ) -> None:
     # stat(2) fails with ENAMETOOLONG past NAME_MAX; Path.is_file() raises it rather than
-    # answering False, and the run ended in a traceback.
+    # answering False, so the run must catch it rather than end in a traceback.
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("[all]\nlocalhost\n", encoding="utf-8")
     long = str(tmp_path / ("a" * 5000))

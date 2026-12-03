@@ -277,7 +277,7 @@ order_files() {
 plan_deletions() {
   local cutoff=0 rank=0 index reasons kept shown now
   if ((KEEP_TIME_DAYS > 0)); then
-    # Read on its own line: inside $(( )) a failed now_epoch read as no time at all.
+    # Read on its own line: inside $(( )) a failed now_epoch would read as no time at all.
     now="$(now_epoch)" || fail "could not read the clock to apply --keep-time; nothing was deleted"
     cutoff=$((10#$now - KEEP_TIME_DAYS * 86400))
   fi

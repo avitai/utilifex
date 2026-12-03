@@ -288,7 +288,7 @@ def test_a_path_too_long_for_the_system_is_named_not_a_traceback(
     tmp_path: Path, args: list[str]
 ) -> None:
     # stat(2) fails with ENAMETOOLONG past NAME_MAX; Path.is_file() raises it rather than
-    # answering False, and the run ended in a traceback.
+    # answering False, so the run must catch it rather than end in a traceback.
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("[all]\nlocalhost\n", encoding="utf-8")
     long = str(tmp_path / ("a" * 5000))

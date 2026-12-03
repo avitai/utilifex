@@ -4,7 +4,7 @@
 #
 # Most tests read a fixture tree through --proc-root and replace `sleep` with a stand-in
 # first on PATH, which records each interval it was asked to wait and returns at once. A
-# kernel thread's status file has no Vm lines (probed: /proc/2/status, kthreadd, holds none).
+# kernel thread's status file has no Vm lines (/proc/2/status, kthreadd's, holds none).
 
 load '../../_helpers.bash'
 
@@ -183,7 +183,6 @@ print(" ".join("%d:%d:%d" % (r["seq"], r["vm_rss_kb"], r["threads"]) for r in ro
   [ "$status" -eq 2 ]
 }
 
-# Control: the old script printed the same dry-run plan.
 @test "memory-usage-tracker: dry-run produces report without sleeping" {
   # A dry run of a Linux-only tool: elsewhere the script refuses before it, exit 2.
   linux_only
@@ -194,7 +193,7 @@ print(" ".join("%d:%d:%d" % (r["seq"], r["vm_rss_kb"], r["threads"]) for r in ro
   [[ "$(cat "$TEST_TMPDIR/r.json")" == *'"status": "dry-run"'* ]]
 }
 
-# Control: the old script passed this too; it is the one run against the real /proc.
+# Control: the one run against the real /proc.
 @test "memory-usage-tracker: a real run on this shell writes parseable NDJSON" {
   linux_only
   run "$SCRIPT" --pid $$ --duration 0 --interval 1 \
@@ -208,7 +207,7 @@ print(" ".join("%d:%d:%d" % (r["seq"], r["vm_rss_kb"], r["threads"]) for r in ro
 
 @test "memory-usage-tracker: an --ndjson that is a symbolic link or a FIFO is refused, its target untouched" {
   # The series is written through lib/bash/files.sh, which refuses both; a plain redirection
-  # truncated the link's target and wrote the samples there.
+  # would truncate the link's target and write the samples there.
   fake_process 4242 1000
   with_stand_in_sleep
   printf 'keep\n' >"$TEST_TMPDIR/target"
@@ -249,8 +248,8 @@ print(" ".join("%d:%d:%d" % (r["seq"], r["vm_rss_kb"], r["threads"]) for r in ro
 }
 
 @test "memory-usage-tracker: a first sample that fails leaves an existing --ndjson as it was" {
-  # A series with no sample is not a partial series: the empty file the samples would have been
-  # appended to was renamed over a complete series from an earlier run.
+  # A series with no sample is not a partial series: the empty file the samples would be
+  # appended to must not be renamed over a complete series from an earlier run.
   fake_process 4242 abc
   printf '{"seq":1}\n' >"$TEST_TMPDIR/mem.ndjson"
   with_stand_in_sleep
@@ -274,8 +273,8 @@ print(" ".join("%d:%d:%d" % (r["seq"], r["vm_rss_kb"], r["threads"]) for r in ro
 }
 
 # The time of each sample is read with now_epoch (lib/bash/portable.sh), which holds date(1)'s
-# output to a whole number: a date that exits 0 printing nothing once wrote `"ts_unix":,`, a line
-# that is not JSON, and the run exited 0.
+# output to a whole number: a date that exits 0 printing nothing would otherwise write
+# `"ts_unix":,`, a line that is not JSON, and the run would exit 0.
 
 @test "memory-usage-tracker: a clock that prints nothing at a sample ends the run with 2, no bad line" {
   fake_process 4242 1000

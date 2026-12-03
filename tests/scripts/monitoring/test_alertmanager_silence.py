@@ -214,8 +214,8 @@ def test_add_refuses_a_matcher_without_a_name_or_operator(
     assert alertmanager.requests == []
 
 
-# The last two are past what a datetime can hold: 2^63 days raised OverflowError in timedelta,
-# and 3000000 days in the addition that gives the end, each a traceback with exit 1.
+# The last two are past what a datetime can hold: 2^63 days raises OverflowError in timedelta,
+# and 3000000 days in the addition that gives the end; neither may end in a traceback.
 @pytest.mark.parametrize(
     "duration",
     ["forever", "0h", "-5m", "-1s", f"{2**31}d", f"{2**63}d", f"{2**64}s", "3000000d"],
@@ -442,8 +442,8 @@ def test_a_bad_log_level_before_the_subcommand_exits_2(alertmanager: FakeAlertma
 
 
 # urllib's HTTPRedirectHandler.redirect_request copies every header but Content-Length and
-# Content-Type to the redirected request, Authorization included, so a redirect handed the Basic
-# credentials to whatever origin it named. A maintained client strips them: requests,
+# Content-Type to the redirected request, Authorization included, so a redirect hands the Basic
+# credentials to whatever origin it names. A maintained client strips them: requests,
 # SessionRedirectMixin.should_strip_auth, to another host, or another scheme or port except
 # http to https on the default ports.
 def test_basic_credentials_never_follow_a_redirect_to_another_origin(
@@ -477,7 +477,7 @@ def test_a_post_that_is_redirected_is_not_followed_as_a_get_and_exits_2(
     tmp_path: Path, alertmanager: FakeAlertmanager, elsewhere: FakeAlertmanager
 ) -> None:
     # urllib turns a POST answered 301, 302 or 303 into a GET without its body: the silence
-    # would not be created, and a 200 from the new location read as if it had been.
+    # would not be created, and a 200 from the new location would read as if it had been.
     alertmanager.redirects[SILENCES] = elsewhere.url + SILENCES
     elsewhere.responses["GET"] = (200, b'{"silenceID": "not-created"}')
     rc, _, payload = _run(tmp_path, *_add(alertmanager.url, "--apply"))

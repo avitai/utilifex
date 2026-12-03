@@ -320,8 +320,8 @@ check_paths() {
 
 # check_dst_links: refuse a local DST that holds a symbolic link. rclone writes through a link
 # already in the destination (rclone.org/local: only with --links, which would also copy the
-# source's links as links, does it refuse to "write through such a link"; measured with rclone
-# 1.60.1 in the tests), and tar extracts into the directory a link names. No option of either
+# source's links as links, does it refuse to "write through such a link"; the tests show it with
+# rclone 1.60.1), and tar extracts into the directory a link names. No option of either
 # guards it, so this runs again immediately before each phase that writes: a link planted after
 # the last check, while a phase runs, is not caught (said in --help).
 check_dst_links() {

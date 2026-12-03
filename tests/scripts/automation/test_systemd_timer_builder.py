@@ -119,7 +119,7 @@ def test_a_percent_in_exec_and_description_reaches_the_command_literally(tmp_pat
 
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
 def test_systemd_analyze_verify_accepts_the_units(tmp_path: Path) -> None:
-    """Measured with systemd 255: the unescaped `+%F` is "Failed to resolve unit specifiers"."""
+    """systemd 255: the unescaped `+%F` is "Failed to resolve unit specifiers"."""
     spec = (
         BASE_SPEC.replace('"/bin/true"', '"/bin/date +%F"')
         + 'description = "100% done"\n[environment]\nA = "50% off"\nB = \'q"\\\'\n'
@@ -239,7 +239,7 @@ def test_a_path_too_long_for_the_system_is_named_not_a_traceback(
     tmp_path: Path, args: list[str]
 ) -> None:
     # stat(2) fails with ENAMETOOLONG past NAME_MAX; Path.is_file() raises it rather than
-    # answering False, and the run ended in a traceback.
+    # answering False, so the run must catch it rather than end in a traceback.
     inventory = tmp_path / "hosts.ini"
     inventory.write_text("[all]\nlocalhost\n", encoding="utf-8")
     long = str(tmp_path / ("a" * 5000))
@@ -303,7 +303,7 @@ _TRAILING_KEYS = ("description", "exec", "user", "working_directory", "on_calend
 def test_a_value_ending_in_an_odd_number_of_backslashes_is_refused(
     tmp_path: Path, key: str, tail: str
 ) -> None:
-    """The reviewer's case: `ExecStart=/bin/true \\` swallowed `User=alice`, so the unit would
+    """Written as is, `ExecStart=/bin/true \\` would swallow `User=alice`, and the unit would
     run as root."""
     values = {
         "name": "demo",
@@ -335,8 +335,8 @@ def test_a_value_ending_in_an_escaped_backslash_is_written_as_given(tmp_path: Pa
 def test_a_refused_destination_leaves_neither_unit(
     tmp_path: Path, linked: str, *, overwrite: bool
 ) -> None:
-    """The reviewer's case: the .service was written, then the dangling-symlink .timer was
-    refused, leaving half a pair. Both destinations are checked before either is written."""
+    """Writing the .service and then refusing the dangling-symlink .timer would leave half a
+    pair. Both destinations are checked before either is written."""
     out = tmp_path / "units"
     out.mkdir()
     (out / linked).symlink_to(tmp_path / "nowhere")
