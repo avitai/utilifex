@@ -149,6 +149,16 @@ The released scripts, by category, each with the purpose its header states:
   could not get the machine in time, 125 for a failure of the tool itself
   and 137 for a job killed at its limit.
 
+#### The package on PyPI
+
+- `pip install utilifex`, or `uv tool install utilifex`, installs the
+  Python support library and one command, `utilifex-job`, the same command
+  `bin/install.sh` installs from a clone. It does not install the scripts
+  or the shell library, which are installed from a clone with
+  `bin/install.sh`.
+- Each release is published to PyPI from its GitHub Release, after the
+  whole of CI has passed on the released commit, by trusted publishing.
+
 #### Conventions every script follows
 
 - The universal options `-h`/`--help`, `--version`, `-n`/`--dry-run`,

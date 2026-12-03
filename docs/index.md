@@ -7,7 +7,9 @@ by task, each with a guide for choosing and using it.
     The scripts, their options and the installed command names can still
     change; the
     [changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md)
-    lists each release. Install from a clone.
+    lists each release. Install the scripts from a clone;
+    `pip install utilifex` installs only the job tool and the Python support
+    library.
 
 ## What is here
 
@@ -50,7 +52,7 @@ Five recipes under `docs/recipes/` combine scripts from several categories.
 - `lib/bash/`: the helpers every shell script sources.
 - `src/utilifex/`: the Python helpers, imported as `utilifex.cli`,
   `utilifex.report` and so on, and `src/utilifex/job/`, the code behind
-  `bin/job`.
+  the `utilifex-job` command (`bin/job` in a clone).
 - `bin/`: the repository's own tools: `install.sh`, `new-script`,
   `check-deps`, `find-script`, `gen-index`, `threat-model-check` and `job`.
 - A [JSON report](architecture.md#json-report-schema-v1) with one set of
@@ -67,7 +69,25 @@ git clone https://github.com/avitai/utilifex.git
 cd utilifex
 ./scripts/file-transfer/rsync-resumable.sh -h
 ./scripts/file-transfer/ultra-copy.sh -h
+bin/install.sh --list       # what installing the scripts as commands would do
 ```
+
+`bin/install.sh` installs the released scripts as commands named
+`utilifex-<category>-<name>`; the README's Install section lists its
+options.
+
+### Install the job tool from PyPI
+
+```bash
+pip install utilifex          # or: uv tool install utilifex
+utilifex-job --version
+```
+
+The package on PyPI holds the Python support library under
+`src/utilifex/` and one command, `utilifex-job`, the same command
+`bin/install.sh` installs from a clone. It does not install the fifty
+scripts or the shell library under `lib/bash/`: those are installed from a
+clone.
 
 ### Set up a development environment
 
