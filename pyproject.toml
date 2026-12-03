@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "utilifex"
-version = "0.1.0"
+version = "0.1.1"
 description = "The utilifex-job command and the Python support library of the utilifex toolkit; its shell and Python scripts are installed from a clone."
 readme = "README.md"
 requires-python = ">=3.11"

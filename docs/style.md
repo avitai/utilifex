@@ -171,7 +171,7 @@ Every script accepts:
 | Flag | Effect |
 |---|---|
 | `-h`, `--help` | Print usage and exit 0 |
-| `--version` | Print `<name> <version>` and exit 0, the name being the file's without its extension: `rsync-resumable 0.1.0`, `registry-cleanup 0.1.0`. The tools under `bin/` answer it the same way |
+| `--version` | Print `<name> <version>` and exit 0, the name being the file's without its extension: `rsync-resumable 0.1.1`, `registry-cleanup 0.1.0`. The tools under `bin/` answer it the same way |
 | `-n`, `--dry-run` | Set `DRY_RUN=1` and print what would change instead of changing it: a dry run creates, removes and rewrites nothing. `DRY_RUN=1` in the environment does the same; `DRY_RUN` may be only `1`, `0`, empty or unset, in both languages, and any other value (`true`, `yes`) exits 2 before any work. The command line wins: `--dry-run` over `DRY_RUN=0`, `--no-dry-run` (Python) over `DRY_RUN=1` |
 | `--json-report=PATH` | Write a [schema v1](architecture.md#json-report-schema-v1) report to `PATH`; a `PATH` that could not be written (a directory, a link, a FIFO, a missing directory) is refused with exit 2 before any work |
 | `--log-level=LEVEL` | DEBUG, INFO (the default), WARN or ERROR, any case; any other value, here or in `UTILIFEX_LOG_LEVEL`, is refused with status 2 |
