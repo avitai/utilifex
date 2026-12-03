@@ -1,0 +1,148 @@
+# utilifex
+
+[![CI](https://github.com/avitai/utilifex/actions/workflows/ci.yml/badge.svg)](https://github.com/avitai/utilifex/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/avitai/utilifex/blob/main/LICENSE)
+[![Pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/avitai/utilifex/blob/main/.pre-commit-config.yaml)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://www.conventionalcommits.org)
+
+Shell and Python scripts for the jobs a Linux or macOS machine needs done (backups, database checks, certificate, SSH and firewall audits, journal and disk cleanup, Git housekeeping), each with its tests and a guide to choosing and using it. It is for system administrators and developers who run servers or workstations and want scripts that check their input before they act, offer a dry run, and exit non-zero when they could not do their job.
+
+[Documentation](https://github.com/avitai/utilifex/blob/main/docs/index.md) | [Recipes](https://github.com/avitai/utilifex/tree/main/docs/recipes) | [Style guide](https://github.com/avitai/utilifex/blob/main/docs/style.md) | [Changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md) | [Issues](https://github.com/avitai/utilifex/issues) | [Contributing](https://github.com/avitai/utilifex/blob/main/docs/development/contributing.md)
+
+> **Status: before 1.0.** The scripts, their options and the installed command names can still change, and every such change is listed in `CHANGELOG.md` marked **Breaking** ([what you can rely on](https://github.com/avitai/utilifex/blob/main/docs/maintainers.md#compatibility-what-a-user-can-rely-on-before-10)). The first release is 0.1.0, and the [changelog](https://github.com/avitai/utilifex/blob/main/CHANGELOG.md) lists each release and what it ships. The toolkit is installed from a clone; it is not published on PyPI.
+
+**Every script carries a release status: of the fifty, thirty-five are released and fifteen are held.** A held script has not yet passed the review that releases it: it stays in the repository, tested, says it is held whenever it runs, and the installer leaves it out unless asked; the [per-category indices](https://github.com/avitai/utilifex/tree/main/docs/per-category) list which is which, and why each held one is held.
+
+## What it is
+
+Fifty scripts in thirteen categories, written to one set of conventions and installed as commands named `utilifex-<category>-<name>`. Each category has its scripts, a guide and tests. Every category except `file-transfer` also has a comparison of the tools in its area and worked recipes.
+
+| Category | Scripts for |
+| --- | --- |
+| `automation` | auditing cron, generating systemd timers, deployment and Ansible preflight checks |
+| `backup` | restic and borg snapshots, preflight checks, restore drills, off-site copies |
+| `database` | migration safety checks, replication lag, slow queries, dump rotation |
+| `development` | dependency checks, log anomalies, `strace` and `gdb` wrappers |
+| `docker` | Compose linting, image vulnerability scans, image size audits, registry cleanup |
+| `file-transfer` | resumable `rsync` and large copies |
+| `git` | branch cleanup, safe rebases, signed-commit checks, worktrees |
+| `monitoring` | SLO burn-rate alert rules, Prometheus rule tests, Alertmanager silences, Promtail to Alloy |
+| `networking` | port probes, DNS health, firewall drift, WireGuard configuration |
+| `performance` | benchmark runs, regression checks, flame graphs, memory tracking |
+| `security` | certificate expiry, `sshd` audits, secret scans, permission audits |
+| `system` | boot-time analysis, journal cleanup, cgroup v2 and pressure snapshots, unit health |
+| `text-processing` | configuration validation, CSV transforms, JSON flattening, NDJSON search |
+
+Five end-to-end [recipes](https://github.com/avitai/utilifex/tree/main/docs/recipes) combine scripts from several categories: hardening a Debian VM, a single-host observability stack, a Postgres region migration, self-hosted Gitea with CI runners, and a disaster-recovery drill.
+
+## Installation
+
+The 31 shell scripts need `bash` 4.3 or later. The 19 Python scripts need Python 3.11 or later and run in the clone's own environment, which `uv` builds from the lock. Some scripts need further tools (`rsync`, `restic`, `docker` and so on); `bin/check-deps` reports which of the commands each script names are installed.
+
+```bash
+git clone https://github.com/avitai/utilifex.git
+cd utilifex
+uv sync --locked            # the Python scripts' environment, into .venv
+bin/install.sh              # installs the released scripts as commands in ~/.local/bin
+```
+
+Each installed command is a short launcher that names its script in the clone, and for a Python script the clone's interpreter, `.venv/bin/python`, so a command runs from any shell with no environment activated and the clone stays the one copy. `bin/install.sh` installs the released scripts only, builds the environment in the clone's `.venv` if it is missing (whatever `UV_PROJECT_ENVIRONMENT` says), and checks that every command it wrote can start before it reports success. Run it again after moving the clone. It takes:
+
+| Option | Effect |
+| --- | --- |
+| `--prefix DIR` | install into `DIR` in place of `~/.local/bin` |
+| `--only=git,docker` | install these categories only |
+| `--list` | print what would be installed, each script with its status, and change nothing |
+| `--include-held` | install the held scripts too |
+| `--dry-run` | print each action without performing it, and change nothing |
+| `--uninstall` | remove the launchers it wrote |
+
+`~/.local/bin` has to be on your `PATH`.
+
+The toolkit is published in stages. Each script's header gives its status: `released`, or `held` with the reason when it has not yet passed review. A held script stays in the repository, tested, and is marked wherever it appears: its `--help` and every run say it is held, `bin/install.sh` installs it only with `--include-held`, and its category index lists it under "Held, not yet released". Which scripts are released and which are held, each held one with its reason, is in the [per-category indices](https://github.com/avitai/utilifex/tree/main/docs/per-category), generated from the headers; `bin/find-script --status held` lists the held ones (the Python tools under `bin/` run under the clone's interpreter, so they work from the clone once `uv sync --locked` has made it). See the [style guide](https://github.com/avitai/utilifex/blob/main/docs/style.md#release-status).
+
+## Quick start
+
+Every script answers `--help`. Run a shell script from the clone or by its installed name; run a Python script by its installed name, or from the clone with `uv run --no-sync`:
+
+```bash
+./scripts/git/nuke-merged-branches.sh --help
+utilifex-git-nuke-merged-branches --base main --dry-run
+```
+
+Find a script by what it does, and see what a category holds:
+
+```bash
+utilifex-find-script --category backup
+bin/install.sh --list --only=backup
+```
+
+### Sharing one machine
+
+`utilifex-job` runs a command on a machine that several independent processes share, such as
+coding agents working in different repositories:
+
+```bash
+utilifex-job run --memory 6G myrepo -- uv run pytest          # heavy work
+utilifex-job measure --wait 600 myrepo -- python bench.py     # a timing, with the machine to itself
+```
+
+Heavy jobs run beside each other. A measurement waits until no heavy job started through
+`utilifex-job` with the same state directory is running, and new heavy work started that way
+queues behind it; a process started any other way is not seen. The memory a job declares is a hard limit on Linux, where a systemd user scope
+enforces it and stops every process the job started. macOS offers no memory limit for a process
+tree, so there the tool says the limit is not enforced.
+
+Every job leaves one line in `jobs.jsonl` in the tool's state directory: what it declared, how it
+ended, and the most memory it held. On Linux that peak is the kernel's figure for the whole job.
+On macOS it is the largest sum that sampling saw over the job's processes, a lower bound, and is
+marked `sampled`. The state directory is `$UTILIFEX_JOB_STATE_DIR` when that is set, otherwise
+`$XDG_STATE_HOME/utilifex/job`, with `~/.local/state` standing in for an unset `XDG_STATE_HOME`.
+
+A job states its memory the first time. After that `--memory` can be left out, and the job is
+given 1.15 times the largest peak its label has on record, or 1.2 times a limit it met. The
+Kubernetes Vertical Pod Autoscaler's recommender uses the same figures by default: a
+`recommendation-margin-fraction` of 0.15 ("Fraction of usage added as the safety margin to the
+recommended request") and an `oom-bump-up-ratio` of 1.2 ("Default memory bump up ratio when OOM
+occurs"), per its [flags reference](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/flags.md).
+A peak recorded at its limit counts as a limit met, since the job would have used more.
+
+A heavy job starts only when its memory fits beside the jobs already running: its request, plus
+what each running job may still grow into, plus a reserve, must be no more than the memory the
+system reports as available. Otherwise it waits, says what it is waiting for, and is tried again
+as memory moves. Jobs are admitted in the order they arrived. The reserve is a tenth of the
+machine's memory, the minimum `earlyoom` keeps available by default ("set available memory
+minimum to PERCENT of total (default 10 %)", [earlyoom's README](https://github.com/rfjakob/earlyoom));
+`UTILIFEX_JOB_RESERVE=8G` states another. A job that could never fit is refused.
+
+The tool exits with the job's status. It reserves 75 for a measurement that could not get the
+machine, 125 for a failure of the tool itself, 137 for a job killed at its limit, and 130 for an
+interruption before a job started.
+
+### What every script shares
+
+The conventions live in [`lib/bash/`](https://github.com/avitai/utilifex/tree/main/lib/bash) and [`src/utilifex/`](https://github.com/avitai/utilifex/tree/main/src/utilifex), and `bin/new-script` generates a script that already follows them.
+
+- `-h` or `--help`, `--version`, `-n` or `--dry-run`, `--log-level=DEBUG|INFO|WARN|ERROR`.
+- `--json-report=PATH` writes a report with the fields `schema_version`, `name`, `category`, `version`, `started_at`, `ended_at`, `duration_seconds`, `exit_code`, `status`, `host`, `os`, `user`, `log_file`, `params`, `counts`, `errors` and `warnings`. Shell and Python scripts write the same fields, and a test checks that they do.
+- Shell scripts start with `#!/usr/bin/env bash` and `set -Eeuo pipefail`, and clean up on interrupt.
+- Settings come from `UTILIFEX_*` environment variables, for example `UTILIFEX_LOG_LEVEL`.
+
+## How it is tested
+
+- Every pull request runs the `bats` tests on Ubuntu and the shared shell library's `bats` tests on Alpine and Debian. The Python tests run under `pytest` on Python 3.11, 3.12, 3.13, 3.14 and 3.15, with a coverage floor of 80% over `src/utilifex/` and the Python scripts under `scripts/` together. A nightly run repeats the tests on macOS when `main` has moved.
+- A test installs every script and runs each installed command from a shell whose environment holds only `PATH` and `HOME`.
+- Each script has its own tests under [`tests/scripts/`](https://github.com/avitai/utilifex/tree/main/tests/scripts). `make test` and continuous integration run all of them. Run `make setup-check` first: it reports what a development machine lacks and how to install it. A test never skips for want of a tool; a test run that lacks one stops before its first test, naming each one missing and the command that installs it.
+- Commit hooks run `shellcheck`, `shfmt`, `ruff`, `pyright` in strict mode, `bandit`, `gitleaks`, `detect-secrets`, docstring coverage, Markdown and YAML linting, and a Conventional Commits check on the commit message.
+
+## Contributing
+
+See the [contributor guide](https://github.com/avitai/utilifex/blob/main/docs/development/contributing.md). How dependencies are updated, and what stays stable between versions before 1.0, is in the [maintainers' runbook](https://github.com/avitai/utilifex/blob/main/docs/maintainers.md).
+
+## Security
+
+Report a vulnerability as described in [`SECURITY.md`](https://github.com/avitai/utilifex/blob/main/SECURITY.md). The [threat model](https://github.com/avitai/utilifex/blob/main/docs/threat-model.md) says what the scripts assume and what they enforce.
+
+## License
+
+[MIT License](https://github.com/avitai/utilifex/blob/main/LICENSE).

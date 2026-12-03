@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""job: run a job on a machine several independent processes share.
+
+Usage:
+    job run [--memory SIZE] LABEL -- COMMAND...
+    job measure --wait SECONDS [--memory SIZE] LABEL -- COMMAND...
+"""
+
+# The clone's interpreter, before anything outside the standard library is imported.
+from _clone_interpreter import use_clone_interpreter
+
+use_clone_interpreter()
+
+from utilifex.job.cli import main
+
+if __name__ == "__main__":
+    main()

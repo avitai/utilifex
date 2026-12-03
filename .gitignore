@@ -1,0 +1,17 @@
+# What building, testing and documenting this repository creates in the clone.
+
+# The environment `uv sync` makes.
+.venv/
+# Python's bytecode caches.
+__pycache__/
+# pytest's and ruff's caches.
+.pytest_cache/
+.ruff_cache/
+# Coverage data (pytest-cov, one file per process) and the report CI's coverage job writes.
+.coverage
+.coverage.*
+coverage.xml
+# `uv build`.
+dist/
+# `mkdocs build`.
+site/

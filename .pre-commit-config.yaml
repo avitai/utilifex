@@ -1,0 +1,181 @@
+# Pre-commit hooks for the `utilifex` repository.
+#
+# Install:   uv pip install pre-commit
+# Setup:     pre-commit install --install-hooks
+#            pre-commit install --hook-type commit-msg     # the commit-message hook
+# Run all:   pre-commit run --all-files
+# Update:    pre-commit autoupdate, in a pull request a maintainer opens
+
+default_install_hook_types: [pre-commit, commit-msg]
+
+default_language_version:
+  node: 22.21.1
+
+repos:
+  # ---------------------------------------------------------------------------
+  # Dependency updates arrive through pull requests the maintainers open; a Dependabot
+  # configuration is refused. The hook, no-dependabot-config, is defined in the substrax
+  # repository and pinned by commit (v0.1.43), the revision the workflows pin.
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/avitai/substrax
+    # The revision is a commit hash, which the secret scanner reads as a credential.
+    rev: e54bbbcdbff21c122ccad19f1cf0d0bde8396f77 # pragma: allowlist secret
+    hooks:
+      - id: no-dependabot-config
+
+  # ---------------------------------------------------------------------------
+  # Generic file hygiene
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '\.md$'
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: ['--unsafe']
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+
+  # ---------------------------------------------------------------------------
+  # Shell: shellcheck (lint) + shfmt (format)
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      # Scripts, libraries and the tools under bin/: every check, the optional
+      # ones included, which report a command whose failure is masked (SC2310 to
+      # SC2312). That is the standing check behind "a script that could not do
+      # something says so".
+      - id: shellcheck
+        name: shellcheck (scripts and libraries, every check)
+        args:
+          - '-x'
+          - '--severity=style'
+          - '--exclude=SC1091'
+          - '--enable=check-extra-masked-returns'
+          - '--enable=check-set-e-suppressed'
+        files: '^(scripts|lib|bin)/'
+      # Tests and the CI's own scripts: warnings and errors. A test reads a
+      # command's output inside `[[ ]]` on purpose, which the masked-return
+      # checks would flag.
+      - id: shellcheck
+        name: shellcheck (tests and tools)
+        alias: shellcheck-tests
+        args: ['-x', '--severity=warning', '-e', 'SC1091']
+        exclude: '^(scripts|lib|bin)/'
+
+  - repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.10.0-2
+    hooks:
+      - id: shfmt
+        args: ['-i', '2', '-ci', '-s', '-w']
+        files: '\.(sh|bash)$'
+
+  # ---------------------------------------------------------------------------
+  # Python: ruff (lint + format) + pyright (types)
+  # ruff replaces black, isort, flake8 and pydocstyle.
+  # ---------------------------------------------------------------------------
+  # The version uv.lock pins, so a commit and `ruff` from the environment judge alike.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.12
+    hooks:
+      - id: ruff
+        args: ['--fix']
+      - id: ruff-format
+
+  - repo: https://github.com/RobertCraigie/pyright-python
+    rev: v1.1.409
+    hooks:
+      - id: pyright
+        additional_dependencies:
+          - 'typer>=0.12'
+          - 'click>=8.0'
+
+  # Every module src/ and scripts/ import is the standard library, this package or a declared
+  # dependency ([tool.deptry] in pyproject.toml). The hook runs the deptry the lock installs.
+  - repo: https://github.com/fpgmaas/deptry
+    rev: 0.25.1
+    hooks:
+      - id: deptry
+
+  # ---------------------------------------------------------------------------
+  # Security
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/PyCQA/bandit
+    rev: '1.7.10'
+    hooks:
+      - id: bandit
+        args: ['-c', 'pyproject.toml', '-ll']
+        additional_dependencies: ['bandit[toml]']
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+        exclude: 'package(-)?lock\.json|^\.venv/'
+
+  # ---------------------------------------------------------------------------
+  # Docstring coverage
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/econchick/interrogate
+    rev: 1.7.0
+    hooks:
+      - id: interrogate
+        args: ['-c', 'pyproject.toml']
+        pass_filenames: false
+
+  # ---------------------------------------------------------------------------
+  # Markdown + YAML
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.45.0
+    hooks:
+      # Not held: line length (MD013), inline HTML (MD033) and a first line that is a heading
+      # (MD041).
+      - id: markdownlint-fix
+        args: [--disable, MD013, MD033, MD041, --]
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        args:
+          - '-d'
+          - '{extends: default, rules: {line-length: {max: 120}, document-start: disable, truthy: {check-keys: false}}}'
+
+  # ---------------------------------------------------------------------------
+  # Conventional Commits (https://www.conventionalcommits.org): the commit message's first line
+  # is `type(scope): summary`, with one of the types listed below.
+  # ---------------------------------------------------------------------------
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v3.4.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args:
+          - 'feat'
+          - 'fix'
+          - 'docs'
+          - 'style'
+          - 'refactor'
+          - 'perf'
+          - 'test'
+          - 'build'
+          - 'ci'
+          - 'chore'
+          - 'revert'

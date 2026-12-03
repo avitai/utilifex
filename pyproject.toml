@@ -1,0 +1,229 @@
+[build-system]
+# 1.26.0 reads `license-files` as the array of glob patterns the specification now gives it.
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "utilifex"
+version = "0.1.0"
+description = "Developer and operations toolkit: tested shell and Python scripts, each with a guide for choosing and using it."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Mahdi Shafiei", email = "mahdi@avitai.bio" }]
+keywords = ["sysadmin", "devops", "scripts", "bash", "cli", "toolkit"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: System Administrators",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS :: MacOS X",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: System :: Systems Administration",
+]
+
+dependencies = [
+  # utilifex.cli and utilifex.job.cli extend and catch Click's classes, which typer builds on up
+  # to 0.25; typer 0.26 carries its own copy of Click instead, whose classes are not Click's, so a
+  # check such as "was --dry-run given" no longer sees the command line (tests/lib/test_cli.py).
+  "typer>=0.12,<0.26",
+  # Imported directly, not only through typer. 8.0.0 added ParameterSource, the enum
+  # utilifex.cli compares a parameter's source with.
+  "click>=8.0",
+  "psutil>=6.0",  # the job tool: a process tree's memory where the kernel keeps no figure for it
+  "pyyaml>=6.0",  # config-validator.sh reads YAML with it (src/utilifex/config_check.py)
+]
+
+[project.optional-dependencies]
+dev = [
+  "ruff>=0.6",
+  "pyright>=1.1.380",
+  "pytest>=8.3",
+  "pytest-cov>=5.0",
+  "pytest-timeout>=2.3",  # a hung test fails instead of hanging the run
+  "interrogate>=1.7",
+  "bandit>=1.7",
+  "pre-commit>=3.7",
+  "shellcheck-py>=0.10.0.1",  # the linter itself, for the test of generated scripts
+  "deptry>=0.25",  # every import is declared (the deptry commit hook)
+]
+docs = [
+  "mkdocs-material>=9.5",
+]
+
+[project.urls]
+Changelog = "https://github.com/avitai/utilifex/blob/main/CHANGELOG.md"
+Documentation = "https://utilifex.readthedocs.io"
+Issues = "https://github.com/avitai/utilifex/issues"
+Repository = "https://github.com/avitai/utilifex"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/utilifex"]
+
+[tool.hatch.build.targets.sdist]
+# A leading slash anchors a name at the root: a bare "README.md" matches every category's too.
+include = ["/src/utilifex", "/lib/bash", "/README.md", "/LICENSE", "/VERSION"]
+
+# ---------------------------------------------------------------------------
+# deptry: every module the package and the scripts import is the standard library, this
+# package, or a dependency declared in [project] dependencies, never one that arrives only
+# through another package (DEP003); nothing is declared that nothing imports (DEP002).
+# deptry reads the files named *.py; tests/ and the tools under bin/ have no such names or
+# import the development tools, so tests/ci/test_declared_imports.py holds them to the same rule.
+# ---------------------------------------------------------------------------
+[tool.deptry]
+known_first_party = ["utilifex"]
+extend_exclude = ["tests", "site"]
+optional_dependencies_dev_groups = ["dev", "docs"]
+
+[tool.deptry.package_module_name_map]
+pyyaml = ["yaml"]
+
+# ---------------------------------------------------------------------------
+# Ruff: lint + format (replaces black + isort + flake8 + pydocstyle)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort
+  "B",   # flake8-bugbear (catches mutable defaults)
+  "BLE", # blind-except
+  "C4",  # comprehensions
+  "C90", # mccabe complexity: the limit of 10 below
+  "PL",  # pylint subset
+  "PT",  # pytest style
+  "RET", # returns
+  "SIM", # simplify
+  "TID", # tidy imports
+  "UP",  # pyupgrade
+  "S",   # bandit-equivalent rules
+  "D",   # pydocstyle
+]
+ignore = [
+  "D203",   # one-blank-line-before-class: conflicts with D211
+  "D213",   # multi-line summary at second line: conflicts with D212
+  "PLR0913", # too many arguments: common for CLI commands
+]
+
+# A test asserts what happened, never how long it took: the table below is the
+# ban on reading a clock (rule TID251, selected through "TID" above), applied to tests/ alone. A
+# read that belongs in a test (a timestamp used as data, a test of a timer) carries
+# `# noqa: TID251` and its reason on the line. Each message says what to do with what this
+# repository has: no library of its own waits or counts for a test.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.monotonic".msg = "Wait for the event itself (the process exiting, the file appearing), not for a time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.monotonic_ns".msg = "Wait for the event itself (the process exiting, the file appearing), not for a time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.perf_counter".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.perf_counter_ns".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.process_time".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.process_time_ns".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.time".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"time.time_ns".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+"timeit".msg = "A test asserts counts, order and results, not elapsed time; the per-test timeout ([tool.pytest.ini_options] timeout) ends a hang."
+
+[tool.ruff.lint.per-file-ignores]
+"!tests/**" = ["TID251"]                 # the clock ban holds in tests only
+"tests/**" = ["S101", "D", "PLR2004"]    # asserts + missing docstrings + magic numbers OK in tests
+"scripts/**" = ["S311"]                  # sampling is not cryptography
+# A Python tool under bin/ starts the clone's interpreter before its other imports
+# (bin/_clone_interpreter.py), so they follow that call.
+"bin/**" = ["S311", "E402"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+# ---------------------------------------------------------------------------
+# Pyright: strict type-checking
+# ---------------------------------------------------------------------------
+[tool.pyright]
+include = ["src", "tests", "scripts"]
+extraPaths = ["src"]
+exclude = ["**/__pycache__", "**/.venv", "**/build", "**/dist"]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportMissingTypeStubs = false
+
+# ---------------------------------------------------------------------------
+# Pytest + coverage (at least 80%)
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+addopts = [
+  "-ra",
+  "--strict-markers",
+  "--strict-config",
+]
+# An expected failure that passes fails the run; .github/scripts/check-skips.sh refuses any
+# expected failure at all in CI.
+xfail_strict = true
+# pytest-timeout: a test that hangs fails after this many seconds instead of hanging the run.
+# About ten times the slowest test, 7.2 s (a restic round trip), rounded up to whole minutes.
+timeout = 120
+markers = [
+  "slow: tests that take more than a second",
+  "manual: tests that require privileged or kernel features (skipped in CI)",
+]
+
+[tool.coverage.run]
+source = ["src/utilifex", "scripts"]
+branch = true
+# Paths relative to the repository, so data from a macOS runner combines on the Linux one.
+relative_files = true
+# The job tool's tests start it as a child process, and stop some of those with a signal.
+parallel = true
+patch = ["subprocess"]
+sigterm = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = false
+exclude_lines = [
+  "pragma: no cover",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
+
+# ---------------------------------------------------------------------------
+# Interrogate: docstring coverage
+# ---------------------------------------------------------------------------
+[tool.interrogate]
+ignore-init-method = true
+ignore-magic = true
+ignore-private = false
+fail-under = 80
+exclude = ["tests", "build", ".venv"]
+
+# ---------------------------------------------------------------------------
+# Bandit: security linting
+# ---------------------------------------------------------------------------
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "build"]
+skips = ["B101"]   # assert_used: fine in tests + dev assertions
