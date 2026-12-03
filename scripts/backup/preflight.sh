@@ -384,10 +384,9 @@ check_borg_unlocked() {
   fi
   # with-lock returns the command's status (true: 0) once the lock is held, and borg's own
   # error status (2, or a specific code) when the lock cannot be taken or the repo not opened.
-  # No "--" here: with-lock hands its trailing arguments to the command, and how borg's parser
-  # treats a "--" there is not documented; main refuses a --repo that starts with '-'.
   # "--": borg reads its command line with Python's argparse, where "--" ends the options, so a
-  # repository named like an option is still the repository.
+  # repository named like an option is still the repository (main also refuses a --repo that
+  # starts with '-').
   output="$(borg with-lock -- "$REPO" true 2>&1)" || rc=$?
   [[ -z $output ]] || log "borg with-lock: $output"
   if ((rc != 0)); then

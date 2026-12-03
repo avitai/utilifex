@@ -32,8 +32,10 @@ is asked to write.
   as their upstream documentation says. Nothing verifies them at run time.
   *(Assumed: environmental.)*
 - **The repository's own integrity.** The scripts are installed from a
-  clone, whose history `git` verifies; a release is a tag in that history,
-  not a package published elsewhere.
+  clone at a release tag, whose history `git` verifies. The package on
+  PyPI, `utilifex`, holds the job tool and the Python support library
+  (its source distribution also carries `lib/bash`), never the scripts;
+  CI uploads it by trusted publishing, with no stored token.
   *(Assumed: environmental.)*
 
 `utilifex` does **not** trust:

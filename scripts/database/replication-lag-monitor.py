@@ -9,9 +9,8 @@ Status: released
 
 Queries the standard replication-status views via the vendor CLIs
 (`psql` for Postgres; `mysql` for MySQL) and reports per-replica lag.
-Subprocess shells the queries so we don't pull in a Python DB driver
-as a hard dep: the workhorses are scripted DBA queries, not ORM
-calls.
+The queries run through those clients, so no Python DB driver is a
+hard dep: the workhorses are scripted DBA queries, not ORM calls.
 
 Postgres, run on the primary (a standby refuses pg_current_wal_lsn()):
     SELECT application_name, client_addr,

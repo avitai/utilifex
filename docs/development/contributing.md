@@ -104,16 +104,15 @@ every skip in the test sources to the same two.
    `bin/gen-index` read it. Run `make gen-index` after changing a header.
 5. Add an entry under `[Unreleased]` in `CHANGELOG.md` for a change to
    `scripts/`, `lib/`, `bin/` or `src/`; a check on the pull request requires
-   it. Until 0.1.0 is tagged, `[Unreleased]` describes that first release:
-   change its description (a script added, renamed, released or held)
-   rather than adding a "Fixed" or "Changed" entry for something no release
-   has shipped.
+   it. `[Unreleased]` describes the next release: correct an entry there
+   in place rather than adding a "Fixed" or "Changed" entry for something
+   no release has shipped.
 6. Run the checks under [Verify](#verify), then open the pull request.
 
 ## From held to released
 
-The toolkit is published in stages. A script that has not passed review is
-held: its header says `Status: held` with a one-line `Held-Reason:`, and it
+A held script is not ready to rely on, for the reason its header gives: the
+header says `Status: held` with a one-line `Held-Reason:`, and the script
 stays in the repository, tested, and marked as held wherever it is offered
 (the [style guide](../style.md#release-status) lists where). A new script
 starts held, as `bin/new-script` writes it.

@@ -21,17 +21,17 @@
 Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `log-pipeline.sh`, `regex-tester.py`, `any-to-json.sh`. The reasons:
+These jobs are left to existing tools:
 
-- **`log-pipeline.sh`** would be a thin `rg → jq` wrapper; no
-  value-add over the raw pipe.
-- **`regex-tester.py`** duplicates online regex testers such as
-  [regex101](https://regex101.com/).
-- **`any-to-json.sh`** would re-wrap [`jc`](https://github.com/kellyjonbrazil/jc),
-  which already JSONifies the output of many Unix commands. Use
-  `jc` directly; the decision matrix covers it.
+- **A log pipeline** is the raw `rg → jq` pipe; a wrapper would add
+  nothing.
+- **Testing a regular expression** is what online testers such as
+  [regex101](https://regex101.com/) do.
+- **Converting command output to JSON** is what
+  [`jc`](https://github.com/kellyjonbrazil/jc) does for the output of
+  many Unix commands. Use `jc` directly; the decision matrix covers it.
 
 The four shipped here cover **the validation / transform / flatten /
 grep** quadrants of structured-data wrangling without overlap.

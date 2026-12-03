@@ -44,7 +44,7 @@ apt install git-filter-repo            # Debian/Ubuntu
 ## Procedure: removing a file from all history
 
 ```bash
-# 1. Mirror-clone the repo (so we can compare with the original later)
+# 1. Mirror-clone the repo (to compare with the original afterwards)
 git clone --mirror git@github.com:org/repo.git repo-rewrite.git
 cd repo-rewrite.git
 

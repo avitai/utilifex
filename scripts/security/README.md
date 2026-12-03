@@ -24,21 +24,21 @@ read-only by design**: they never `chmod`, `chown`, modify
 sshd_config, or rotate certs. The output is what to investigate,
 not what to change.
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `aide-baseline`, `falco-rule-deployer`, `osquery-compliance-checker`, `semgrep-baseline`, `lynis-runner`, `age-key-rotator`. The reasons:
+These jobs are left to existing tools or to a recipe:
 
-- **`aide-baseline`** is heavy + root-only; needs an initial
-  baseline + regular re-init. Belongs as a recipe (with the
-  systemd timer that re-runs it weekly).
-- **`falco-rule-deployer`** needs eBPF + kernel-level setup;
-  CI can't test it. Recipe-grade.
-- **`osquery-compliance-checker`** would just re-wrap osquery's
-  SQL surface; no value-add over `osqueryi --json`.
-- **`semgrep-baseline`** duplicates `semgrep --baseline-commit`.
-- **`lynis-runner`** would re-wrap `lynis audit system`.
-- **`age-key-rotator`** is a workflow, better captured as a
-  recipe (rotate keys quarterly, re-encrypt, archive old key).
+- **File integrity baselines with AIDE** are heavy and root-only, and
+  need an initial baseline plus a regular re-init: a recipe job (with
+  the systemd timer that re-runs it weekly), not a script.
+- **Deploying Falco rules** needs eBPF and kernel-level setup that CI
+  cannot test: a recipe job.
+- **Compliance queries with osquery**: a script would only re-wrap
+  osquery's SQL surface; use `osqueryi --json` directly.
+- **A Semgrep baseline** is what `semgrep --baseline-commit` does.
+- **A Lynis audit** is what `lynis audit system` does.
+- **Rotating `age` keys** is a workflow, better captured as a
+  recipe (rotate keys quarterly, re-encrypt, archive the old key).
 
 The four shipped here are **defensive, read-only, CI-applicable**
 and address the four questions a security team asks first when

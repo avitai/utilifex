@@ -30,21 +30,21 @@ Every script supports `--help`, `--version`, `--dry-run`,
 script; a `--dry-run` at either place counts, and `list --dry-run` sends no
 request).
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `dashboard-provisioner`, `metrics-reaper`, `node-exporter-installer`, `loki-tailer`, `prometheus-retention`. The reasons:
+These jobs are left to existing tools:
 
 - **Dashboard provisioning** is a Grafana-API exercise; the API is
-  stable but vendor-specific (Grafana OSS vs Cloud), so the wrapper
-  becomes a thin curl shim that's not very generalizable.
-- **`metrics-reaper`** would mutate Prometheus's TSDB via the admin
-  API: usually disabled in production for safety; the wrapper would
-  rarely run.
-- **`node-exporter-installer`** belongs in the `system` category;
-  the binary install is a one-liner anyway.
-- **`loki-tailer`** is `logcli` already; a wrapper would add no value.
-- **`prometheus-retention`** is now a config knob (`--storage.tsdb.retention.time`),
-  not something to wrap.
+  stable but vendor-specific (Grafana OSS vs Cloud), so a wrapper
+  would be a thin curl shim that does not generalize.
+- **Deleting series from Prometheus's TSDB** goes through the admin
+  API, which is usually disabled in production for safety, so a
+  wrapper would rarely run.
+- **Installing node_exporter** belongs with host setup in the `system`
+  category's area, and the binary install is a one-liner anyway.
+- **Tailing Loki** is what `logcli` does; a wrapper would add no value.
+- **Prometheus retention** is a config knob
+  (`--storage.tsdb.retention.time`), not something to wrap.
 
 The four shipped here address actual gaps in the upstream tooling:
 multi-window burn-rate alert templating (laborious by hand),

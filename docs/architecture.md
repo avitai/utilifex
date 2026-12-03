@@ -138,8 +138,8 @@ shell library and `bin/install.sh`.
 
 ## Release status
 
-The toolkit is published in stages. `Status: released` marks a script that
-has passed review; `Status: held`, with a `Held-Reason`, one that has not.
+`Status: released` marks a script that is ready to rely on; `Status: held`,
+with a `Held-Reason`, one that is not.
 A held script stays in the repository, its tests run in CI, and it is marked
 wherever it is offered: its `--help` and every run say it is held
 (`args_parse_common` for shell, `utilifex.cli` for Python, each reading the
@@ -160,11 +160,12 @@ page, and run `make gen-index`.
 
 ## Why `src/utilifex/` and not `lib/python/`
 
-An earlier layout put the Python package at `lib/python/utilifex/`, beside
-the shell helpers. With hatchling, the mappings tried either built an empty
-wheel or, with `force-include`, copied the files at build time, so an
-editable install did not follow edits to the source. The standard `src/`
-layout works with an editable install as it is. See
+Putting the Python package at `lib/python/utilifex/`, beside the shell
+helpers, would keep both helper trees in one place. With hatchling, the
+mappings for that location either build an empty wheel or, with
+`force-include`, copy the files at build time, so an editable install does
+not follow edits to the source. The standard `src/` layout works with an
+editable install as it is. See
 [ADR 0001](adr/0001-python-package-layout.md).
 
 ## What is deliberately left out

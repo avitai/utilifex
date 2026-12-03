@@ -21,9 +21,9 @@ Every script supports `--help`, `--version`, `--dry-run`,
 `--json-report=PATH`, `--log-level=LEVEL`. See
 [`docs/style.md`](../../docs/style.md#universal-cli-flags).
 
-## Why these four (and not all the obvious tools)?
+## What this category does not cover
 
-Left out on purpose: `dive`, `syft`, `nerdctl`, `k9s`, `Buildah`. The reasons:
+The scripts here do not wrap `dive`, `syft`, `nerdctl`, `k9s` or `Buildah`:
 
 - `nerdctl` and `k9s` are runtime and cluster managers, which belong
   alongside other system-management tooling, not hygiene checks.

@@ -33,8 +33,7 @@ Algorithm:
             the line starts with a backslash and those characters are
             written as a backslash followed by a backslash, "n" or "r".
             Every name round-trips, and a line that does not start with a
-            backslash is read as written, as manifests written before this
-            escaping were. A name that is not UTF-8 is read but not
+            backslash is read as written. A name that is not UTF-8 is read but not
             recorded (exit 2, the manifest kept). With --record-manifest the
             observed checksums are merged into PATH, keeping the entries of
             files not sampled, and only when nothing mismatched and nothing

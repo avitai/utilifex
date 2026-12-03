@@ -23,8 +23,8 @@ a `decision-matrix.md` comparing the tools in its area and a `recipes/`
 directory of worked examples.
 
 Every script carries a release status: of the fifty, thirty-five are
-released and fifteen are held. A held script has not yet passed the review
-that releases it: it stays here, tested, says it is held whenever it runs,
+released and fifteen are held. A held script is not ready to rely on, for the
+reason its header gives: it stays here, tested, says it is held whenever it runs,
 and `bin/install.sh` installs it only when given `--include-held`. The
 per-category indices list which is which, and why each held one is held
 (see [Release status](style.md#release-status)).

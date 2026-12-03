@@ -73,7 +73,7 @@ with WORM storage at the off-site.
 
 borg. It has the smallest memory footprint of the three.
 
-## What this directory ships first
+## What this directory ships
 
 `utilifex` ships first-class wrappers for **restic** and **borg** because
 those two cover most practical needs and have stable, scriptable

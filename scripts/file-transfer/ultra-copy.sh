@@ -36,7 +36,7 @@
 #   Refused before anything is copied (exit 2), for local paths compared after every symbolic
 #   link is resolved: a DST that is SRC or lies inside it (each run would copy the last copy one
 #   level deeper), and a SRC inside DST. A local DST that holds a symbolic link anywhere is
-#   refused as well: rclone (without --links or --copy-links, measured with rclone 1.60.1)
+#   refused as well: rclone (without --links or --copy-links, as of rclone 1.60.1)
 #   writes into the directory a link points to and through a link to a file, and tar extracts
 #   into a linked directory, so the copy would land outside DST. rsync replaces such a link
 #   instead (without --keep-dirlinks); this script does not choose for you: remove or replace

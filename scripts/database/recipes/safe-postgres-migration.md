@@ -149,17 +149,10 @@ Land a `migrations/README.md` with:
 
 - The list of rules and their fixes (table above).
 - The team's policy on `--fail-on` level.
-- An override mechanism: each migration that *intentionally*
-  triggers a rule should comment the reason, e.g.:
-
-  ```sql
-  -- linter: allow PG-DROP-COLUMN; column was deprecated 6 months ago.
-  ALTER TABLE legacy DROP COLUMN deprecated_field;
-  ```
-
-  (The linter strips SQL comments before matching and has no
-  inline overrides, so this comment does not silence the finding:
-  record the reason in the PR description as well.)
+- Where the reason for a migration that *intentionally* triggers a
+  rule is recorded: the PR description. The linter has no inline
+  overrides and strips SQL comments before matching, so no comment in
+  the migration silences a finding.
 
 ## Verification
 

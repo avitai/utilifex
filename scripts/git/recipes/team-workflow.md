@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # we walk history; shallow checkout breaks it.
+          fetch-depth: 0   # the check walks history; a shallow checkout breaks it.
 
       - uses: actions/checkout@v4
         with:

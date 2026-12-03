@@ -89,7 +89,7 @@ Result:
   scripts/<category>/<name>.{sh,py}  with header + lib/ wiring + executable bit.
   The script starts held, "Status: held" with "Held-Reason: new: not yet
   reviewed": it is not installed by default and says it is held when run,
-  until a review releases it (docs/development/contributing.md).
+  until it is released (docs/development/contributing.md).
 EOF
 }
 
