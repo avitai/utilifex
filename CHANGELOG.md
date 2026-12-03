@@ -9,6 +9,28 @@ stabilizes.
 
 ## [Unreleased]
 
+### Added
+
+- `UTILIFEX_JOB_CGROUP_ROOT` names the cgroup `utilifex-job` reads capped
+  units from, in place of the user manager's
+  (`/sys/fs/cgroup/user.slice/user-UID.slice/user@UID.service`): for a
+  machine that mounts the cgroup filesystem elsewhere, and for tests that
+  must see only the units they make. A value that is not a directory fails
+  the job with 125.
+
+### Fixed
+
+- `utilifex-job run` on Linux counts every memory-capped unit of the user's
+  systemd manager when it decides whether a job fits, not only the jobs it
+  started: a service a running job starts for itself with
+  `systemd-run --user -p MemoryMax=...`, and the units of any other tool,
+  each by its limit less the anonymous memory it holds. A unit's limit is the
+  lower of `MemoryMax` and `MemoryHigh`, a unit nested in a capped slice
+  counts once within the slice's limit, and a job's own scope counts once.
+  A job that waits names each unit it waits on with its limit and the memory
+  it holds. A cgroup file that cannot be read or parsed fails the job with
+  125, naming the file. On macOS admission is unchanged.
+
 ## [0.1.0] - 2026-12-03
 
 The first release. utilifex is a toolkit of fifty shell and Python

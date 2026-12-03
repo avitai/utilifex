@@ -65,9 +65,14 @@ def wait_until(condition: Callable[[], bool], what: str) -> None:
 
 @dataclass
 class Bench:
-    """One test's private state directory, event log and running jobs."""
+    """One test's private state directory, event log, cgroup view and running jobs.
+
+    `cgroup` is the tree the tool reads capped units from (`UTILIFEX_JOB_CGROUP_ROOT`): the
+    test's own, so its jobs' admission sees only the units the test makes.
+    """
 
     root: Path
+    cgroup: Path
     started: list[subprocess.Popen[str]] = field(default_factory=list[subprocess.Popen[str]])
     tags: list[str] = field(default_factory=list[str])
 
@@ -85,6 +90,10 @@ class Bench:
             **base,
             "UTILIFEX_JOB_STATE_DIR": str(self.state),
             "UTILIFEX_JOB_UNIT_PREFIX": UNIT_PREFIX,
+            "UTILIFEX_JOB_CGROUP_ROOT": str(self.cgroup),
+            # A test's jobs declare a few hundred MiB: the default reserve, a tenth of the
+            # machine, would make whether they start depend on what else the machine runs.
+            "UTILIFEX_JOB_RESERVE": "1M",
             **extra,
         }
 

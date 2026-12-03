@@ -1,11 +1,15 @@
-"""Admit a job only when its memory fits beside the jobs already running.
+"""Admit a job only when its memory fits beside the work already running.
 
 A job is admitted when
 
-    request + sum(request - resident, over the running jobs) + reserve <= available
+    request + sum(cap - resident, over the running capped work) + reserve <= available
 
-where `available` is what the system reports as available now. A running job has already taken
-its resident memory out of that figure, so only what it may still grow into is added. A job that
+where `available` is what the system reports as available now. Running work has already taken
+its resident memory out of that figure, so only what it may still grow into is added. Which
+running work is counted depends on what the system can show (`utilifex.job.claims`): on Linux,
+every memory-capped unit of the user's systemd manager, whoever started it, with a job's own
+scope matched to its entry so the job counts once; elsewhere, the jobs this tool started, each
+capped at the memory it declared and holding the resident memory of its processes. A job that
 does not fit waits and is tried again as memory moves; it is refused only when it could never
 fit. Jobs are admitted in the order they arrived, so a large job is not starved by small ones
 that keep fitting ahead of it. Nextflow's local executor admits the same way: a task waits while
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import functools
 import json
 import os
 import sys
@@ -31,8 +36,10 @@ from typing import Final
 
 import psutil
 
+from utilifex.job.claims import Claim, capped_units, user_manager_cgroup
 from utilifex.job.errors import JobToolError
 from utilifex.job.memory import parse_memory
+from utilifex.job.runner import unit_prefix
 
 RESERVE_VARIABLE: Final = "UTILIFEX_JOB_RESERVE"
 RESERVE_FRACTION: Final = 0.10
@@ -40,6 +47,7 @@ RESERVE_FRACTION: Final = 0.10
 
 _POLL_SECONDS: Final = 2.0
 _GIB: Final = 2**30
+_MIB: Final = 2**20
 
 
 def reserve_bytes(total: int) -> int:
@@ -117,27 +125,84 @@ def resident_bytes(pid: int) -> int:
     return total
 
 
+def no_capped_units() -> list[Claim]:
+    """Return no units: the reading on a system without cgroups."""
+    return []
+
+
 @dataclass(frozen=True)
 class Machine:
-    """What admission reads from the machine."""
+    """What admission reads from the machine.
+
+    Attributes:
+        total: The machine's memory.
+        available: Reads the memory the system reports as available now.
+        resident: Reads the memory the job of a tool process holds now.
+        capped: Reads every running unit held to a memory limit, whoever started it; none on a
+            system without cgroups.
+    """
 
     total: int
     available: Callable[[], int]
     resident: Callable[[int], int]
+    capped: Callable[[], list[Claim]] = no_capped_units
 
     @classmethod
     def this(cls) -> Machine:
         """Return the machine the tool runs on."""
+        # Read on every system, so a bad setting is refused wherever it is first tried.
+        root = user_manager_cgroup()
+        capped: Callable[[], list[Claim]] = no_capped_units
+        if sys.platform == "linux":
+            capped = functools.partial(capped_units, root, unit_prefix())
         return cls(
             total=psutil.virtual_memory().total,
             available=lambda: psutil.virtual_memory().available,
             resident=resident_bytes,
+            capped=capped,
         )
 
 
-def unclaimed_need(request: int, held: Sequence[Entry], resident: Callable[[int], int]) -> int:
-    """Return the memory a new job of `request` bytes needs beside the jobs in `held`."""
-    return request + sum(max(0, entry.memory - resident(entry.pid)) for entry in held)
+def running_claims(
+    held: Sequence[Entry], resident: Callable[[int], int], units: Sequence[Claim]
+) -> list[Claim]:
+    """Return the running work that may still take memory, each piece once.
+
+    Args:
+        held: The jobs the tool admitted that still run.
+        resident: Reads the memory the job of a tool process holds now.
+        units: The capped units the system lists. A job whose scope is among them, or inside
+            one of them, is counted by that unit; a job whose scope is not listed yet counts its
+            declared memory less what its processes hold.
+    """
+    listed = frozenset[int]().union(*(unit.jobs for unit in units))
+    entries = [
+        Claim(name=entry.label, cap=entry.memory, anon=used, unclaimed=max(0, entry.memory - used))
+        for entry in held
+        if entry.pid not in listed
+        for used in (resident(entry.pid),)
+    ]
+    return [*entries, *units]
+
+
+def unclaimed_need(
+    request: int,
+    held: Sequence[Entry],
+    resident: Callable[[int], int],
+    units: Sequence[Claim] = (),
+) -> int:
+    """Return the memory a new job of `request` bytes needs beside the running work."""
+    return request + sum(claim.unclaimed for claim in running_claims(held, resident, units))
+
+
+def _size(amount: int) -> str:
+    return f"{amount / _GIB:.1f}G" if amount >= _GIB else f"{amount // _MIB}M"
+
+
+def _described(claims: Sequence[Claim]) -> str:
+    """Name each piece of running work with its limit and the anonymous memory it holds."""
+    named = [f"{claim.name} cap {_size(claim.cap)} anon {_size(claim.anon)}" for claim in claims]
+    return ", ".join(named) or "none"
 
 
 def _entries(directory: Path) -> list[Entry]:
@@ -238,8 +303,8 @@ def admit(
         while True:
             with _decision(directory):
                 ahead = _waiting_ahead(directory, ticket)
-                held = running(directory)
-                need = unclaimed_need(entry.memory, held, machine.resident) + reserve
+                claims = running_claims(running(directory), machine.resident, machine.capped())
+                need = entry.memory + sum(claim.unclaimed for claim in claims) + reserve
                 available = machine.available()
                 if ahead == 0 and need <= available:
                     (directory / "running" / f"{entry.pid}.json").write_text(
@@ -252,11 +317,10 @@ def admit(
                     plural = "" if ahead == 1 else "s"
                     say(f"waiting for memory behind {ahead} job{plural} that arrived first")
                 else:
-                    others = ", ".join(f"{e.label} {e.memory / _GIB:.1f}G" for e in held) or "none"
                     say(
                         f"waiting for memory: needs {need / _GIB:.1f} GiB with the reserve and"
-                        f" what running jobs may still use, {available / _GIB:.1f} GiB available"
-                        f" (running: {others})"
+                        f" what running capped work may still take, {available / _GIB:.1f} GiB"
+                        f" available (running: {_described(claims)})"
                     )
             nap(_POLL_SECONDS)
     finally:
