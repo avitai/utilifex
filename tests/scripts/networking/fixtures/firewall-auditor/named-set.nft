@@ -1,0 +1,11 @@
+table inet filter {
+	set allowed {
+		type inet_service
+		elements = { 22, 443 }
+	}
+	chain input {
+		type filter hook input priority filter; policy drop;
+		tcp dport 22 accept
+		tcp dport @allowed accept
+	}
+}

@@ -1,0 +1,13 @@
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		tcp dport 22 accept
+		tcp dport 8080 accept
+	}
+}
+table inet extra {
+	chain input {
+		type filter hook input priority filter + 10; policy drop;
+		tcp dport 22 accept
+	}
+}

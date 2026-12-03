@@ -1,0 +1,10 @@
+table inet filter {
+	map ports {
+		type inet_service : verdict
+		elements = { 22 : accept, 8080 : accept }
+	}
+	chain input {
+		type filter hook input priority filter; policy drop;
+		tcp dport vmap @ports
+	}
+}

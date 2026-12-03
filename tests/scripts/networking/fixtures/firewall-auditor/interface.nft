@@ -1,0 +1,10 @@
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		tcp dport 22 accept
+		iifname "eth0" jump from_wan
+	}
+	chain from_wan {
+		tcp dport 3306 accept
+	}
+}

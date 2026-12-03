@@ -1,0 +1,6 @@
+table ip6 filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		tcp dport 22 accept
+	}
+}

@@ -1,0 +1,29 @@
+table inet filter {
+	chain input {
+		type filter hook input priority filter; policy drop;
+		jump services
+		tcp dport 25 accept
+	}
+	chain services {
+		tcp dport 22 accept
+		tcp dport 25 return
+		tcp dport 8000-8100 accept
+	}
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		jump from_lan
+	}
+	chain from_lan {
+		tcp dport 3306 accept
+	}
+	chain output {
+		type filter hook output priority filter; policy accept;
+		tcp dport 443 accept
+	}
+}
+table ip nat {
+	chain in {
+		type nat hook input priority 100; policy accept;
+		tcp dport 5432 accept
+	}
+}
