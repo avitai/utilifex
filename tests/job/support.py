@@ -75,6 +75,17 @@ def cgroup_node(
     return directory
 
 
+def refusal_lines(stderr: str) -> list[str]:
+    """The lines of a refused measurement, from the one that says the machine is not quiet.
+
+    A notice may come first: where the system enforces no limit, the tool says so before it waits.
+    """
+    lines = stderr.splitlines()
+    starts = [index for index, line in enumerate(lines) if "not quiet:" in line]
+    assert starts, stderr
+    return lines[starts[0] :]
+
+
 def wait_until(condition: Callable[[], bool], what: str) -> None:
     """Poll `condition` a bounded number of times; fail naming `what` if it never holds."""
     for _ in range(_WAIT_STEPS):
