@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from utilifex.job.admission import (
     running,
     unclaimed_need,
 )
+from utilifex.job.claims import Claim
 from utilifex.job.errors import JobToolError
 
 from .support import Bench, wait_until
@@ -85,6 +87,22 @@ def test_a_job_that_does_not_fit_waits_until_it_does_and_says_why(tmp_path: Path
     assert len(said) == 1
     assert "waiting for memory" in said[0]
     assert [entry.label for entry in running(tmp_path)] == ["waits"]
+
+
+def test_a_job_waits_while_capped_units_may_still_claim_what_it_needs(tmp_path: Path) -> None:
+    said: list[str] = []
+    naps: list[float] = []
+    # A unit some other tool started: it may still grow by 3 GiB.
+    units = [Claim(name="svc.service", cap=4 * GIB, anon=GIB, unclaimed=3 * GIB)]
+    machine = replace(_machine([16 * GIB, 16 * GIB, 20 * GIB]), capped=lambda: units)
+
+    # 6 GiB fits beside the reserve in 16 GiB, and not beside the unit's 3 GiB as well.
+    admit(
+        tmp_path, _entry("waits", 6 * GIB), said.append, machine, reserve=8 * GIB, nap=naps.append
+    )
+
+    assert len(naps) == 2
+    assert "svc.service cap 4.0G anon 1.0G" in said[0]
 
 
 def test_a_job_larger_than_the_machine_is_refused(tmp_path: Path) -> None:

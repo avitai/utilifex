@@ -122,11 +122,21 @@ recommended request") and an `oom-bump-up-ratio` of 1.2 ("Default memory bump up
 occurs"), per its [flags reference](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/flags.md).
 A peak recorded at its limit counts as a limit met, since the job would have used more.
 
-A heavy job starts only when its memory fits beside the jobs already running: its request, plus
-what each running job may still grow into, plus a reserve, must be no more than the memory the
-system reports as available. Otherwise it waits, says what it is waiting for, and is tried again
-as memory moves. Jobs are admitted in the order they arrived. The reserve is a tenth of the
-machine's memory, the minimum `earlyoom` keeps available by default ("set available memory
+A heavy job starts only when its memory fits beside the work already running: its request, plus
+what each piece of running capped work may still grow into (its limit less the memory it holds),
+plus a reserve, must be no more than the memory the system reports as available. On Linux the
+running capped work is every unit of the user's systemd manager with a memory limit
+(`MemoryMax` or `MemoryHigh`), whoever started it: the tool's own jobs, a service a job starts
+for itself with `systemd-run --user -p MemoryMax=...`, and the units of any other tool. A unit
+nested in a capped slice counts once, within the slice's limit. The units are read from the user
+manager's cgroup, `/sys/fs/cgroup/user.slice/user-UID.slice/user@UID.service`;
+`UTILIFEX_JOB_CGROUP_ROOT` names another directory, for a machine that mounts the cgroup
+filesystem elsewhere or a test that must see only the units it makes, and a value that is not a
+directory fails the job with 125. On macOS, which has no such
+limits, it is the jobs the tool started, each at the memory it declared. A job that does not fit
+waits, names the running work it is waiting on with each limit and the memory each holds, and is
+tried again as memory moves. Jobs are admitted in the order they arrived. The reserve is a tenth
+of the machine's memory, the minimum `earlyoom` keeps available by default ("set available memory
 minimum to PERCENT of total (default 10 %)", [earlyoom's README](https://github.com/rfjakob/earlyoom));
 `UTILIFEX_JOB_RESERVE=8G` states another. A job that could never fit is refused.
 
