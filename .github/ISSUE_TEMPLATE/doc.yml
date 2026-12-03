@@ -1,0 +1,27 @@
+name: Documentation issue
+description: A guide, recipe, decision matrix or README is wrong, missing or unclear.
+title: "[docs] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Document location
+      description: |
+        Path or URL of the affected page, for example
+        `docs/recipes/postgres-region-migration.md`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, missing, or confusing?
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+      description: A pull request is welcome; link to it here if applicable.

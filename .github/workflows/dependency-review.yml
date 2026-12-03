@@ -1,0 +1,35 @@
+name: dependency-review
+# Pattern from actions/dependency-review-action README. Pinned to
+# v4.9.0 commit SHA. Fails the PR if any new dependency has a
+# known high-severity (or worse) advisory.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          # Block PRs that introduce vulnerabilities at this severity or above. The summary is
+          # in the job's log and summary page: a comment on the pull request would need
+          # `pull-requests: write` (the action's README, `comment-summary-in-pr`), which this
+          # workflow does not grant.
+          fail-on-severity: high

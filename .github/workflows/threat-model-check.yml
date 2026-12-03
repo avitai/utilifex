@@ -1,0 +1,49 @@
+name: threat-model-check
+# Runs bin/threat-model-check on every push and PR. Asserts the
+# script-level invariants documented in docs/threat-model.md
+# (standardized header, lib/bash sourcing, utilifex.cli imports,
+# universal-flag wiring) so silent regressions can't land.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  threat-model-check:
+    name: scripts/ invariants
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          # The uv python-gates.yml pins, so this job and the gates resolve alike.
+          version: "0.13.1"
+          enable-cache: true
+
+      - name: Install the environment from the lock
+        run: uv sync --locked
+
+      - name: Run threat-model-check
+        run: uv run --no-sync bin/threat-model-check --json-report=threat-model.json
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: threat-model-report
+          path: threat-model.json
+          retention-days: 14

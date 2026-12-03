@@ -1,0 +1,82 @@
+name: Bug report
+description: A script or helper produced unexpected behavior.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Before submitting, please check that the bug
+        still happens on the latest release or the current `main`.
+
+  - type: input
+    id: script
+    attributes:
+      label: Affected script or helper
+      description: Path under `scripts/`, `lib/`, `src/` or `bin/`, for example `scripts/file-transfer/ultra-copy.sh`.
+      placeholder: scripts/<category>/<name>.sh
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: utilifex version or commit
+      description: What the script prints for `--version`, or the output of `git rev-parse HEAD` in your clone.
+      placeholder: "0.1.0 or git SHA"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Ubuntu (latest)
+        - Ubuntu (22.04)
+        - Debian (stable)
+        - Alpine
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Other Linux distribution
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: |
+        Exact commands to reproduce. The shorter and more self-contained, the better.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: >-
+        Include the JSON report (if any) and the relevant end of the log file the script wrote.
+        Both name this machine's host name and user name and the paths the script worked on;
+        replace any of those you would not publish (for example with HOST, USER, /path/to)
+        before you paste them, as the issue is public.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: extras
+    attributes:
+      label: Anything else?
+      description: >-
+        Logs, screenshots, environment quirks, related issues. Redact host names, user names
+        and paths you would not publish.

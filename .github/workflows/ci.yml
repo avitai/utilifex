@@ -1,0 +1,245 @@
+name: CI
+
+# The one workflow a pull request runs. The Python side calls python-gates.yml, a reusable
+# workflow kept in the substrax repository and pinned below by commit
+# (https://github.com/avitai/substrax/blob/v0.1.43/.github/workflows/python-gates.yml); the bats
+# jobs are this repository's own. `required` passes only when every job did.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 0 * * *" # the daily dependency audit
+  workflow_dispatch:
+  # macos.yml runs the tests on macOS through this workflow.
+  workflow_call:
+    inputs:
+      os:
+        description: The runner the tests run on.
+        type: string
+        default: ubuntu-latest
+
+concurrency:
+  # The event is part of the group, so the daily audit and a merge's run never cancel each other.
+  # Called from macos.yml, github.workflow names the caller; the suffix keeps this group apart
+  # from the caller's own, which would otherwise cancel the call as a deadlock.
+  group: ${{ github.workflow }}-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  already_tested:
+    name: Tree already tested
+    runs-on: ubuntu-latest
+    # The action reads the merged pull request and its checks; a private repository's token
+    # reads them only with these.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      skip: ${{ steps.compare.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # A merge repeats the pull request; a schedule, a manual run or a call from macos.yml is
+      # asked for. When the step does not run the output is empty, which every job reads as
+      # "test it".
+      - id: compare
+        if: github.event_name == 'push'
+        uses: avitai/substrax/.github/actions/already-tested@e54bbbcdbff21c122ccad19f1cf0d0bde8396f77 # v0.1.43
+
+  # Lint with every commit hook, the Python tests with the coverage floor, the lock audit and
+  # Bandit, the build with a clean install, and the strict docs build.
+  gates:
+    name: Gates
+    needs: already_tested
+    uses: avitai/substrax/.github/workflows/python-gates.yml@e54bbbcdbff21c122ccad19f1cf0d0bde8396f77 # v0.1.43
+    with:
+      package: utilifex
+      # Every minor version requires-python (>=3.11) admits that has been released.
+      python-versions: '["3.11", "3.12", "3.13", "3.14", "3.15"]'
+      sync-args: --extra dev
+      docs-sync-args: --extra docs
+      pytest-args: tests --cov
+      # What the pytest tests drive: DEVELOPMENT_PREREQUISITES in src/utilifex/deps.py gives the
+      # pytest suite bash 4.3 or later (lib/bash refuses an older one, and macOS ships 3.2), git
+      # (the tests that list the tracked files) and restic (restore-drill.py's tests against a
+      # real repository). Each is named on both systems, so the job does not rest on what a
+      # runner image ships; tests/lib/test_deps.py holds these lists to that one list. A test run
+      # that lacks one stops before its first test, naming it (tests/prerequisites.py).
+      apt-packages: bash git restic
+      brew-packages: bash git restic
+      bandit-targets: src/utilifex bin scripts
+      os: ${{ inputs.os || 'ubuntu-latest' }}
+      already-tested: ${{ needs.already_tested.outputs.skip }}
+      only-security: ${{ github.event_name == 'schedule' }}
+
+  # Every bats test on the runner the workflow was asked for, with the tools the bats tests drive
+  # installed. A run of the whole suite checks them before its first test
+  # (tests/setup_suite.bash), and a test skipped for want of one fails the job.
+  test-bash:
+    name: bats (${{ inputs.os || 'ubuntu-latest' }})
+    needs: already_tested
+    if: needs.already_tested.outputs.skip != 'true' && github.event_name != 'schedule'
+    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
+    steps:
+      - name: Harden runner
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # What the bats tests drive, from the one list, DEVELOPMENT_PREREQUISITES in
+      # src/utilifex/deps.py, which `make setup-check` checks; tests/lib/test_deps.py holds the
+      # two install steps to it. rsync: macOS ships a 2.6.9-compatible one, and
+      # rsync-resumable.sh needs 3.1.
+      - name: Install bash 5, bats and the tools the tests use (macOS)
+        if: runner.os == 'macOS'
+        run: brew install bash bats-core git jq rclone rsync
+
+      # What the bats tests drive, from the one list, DEVELOPMENT_PREREQUISITES in
+      # src/utilifex/deps.py, which `make setup-check` checks; tests/lib/test_deps.py holds the
+      # two install steps to it.
+      - name: Install bats and the tools the tests use (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bash bats git jq procps rclone rsync strace
+
+      # The installer's tests run installed Python commands, and the check a run of the whole
+      # suite makes first runs bin/check-deps: both need the environment.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          # The uv python-gates.yml pins, so this job and the gates resolve alike.
+          version: "0.13.1"
+          enable-cache: true
+          prune-cache: true
+
+      - name: Install the environment from the lock
+        run: uv sync --locked
+
+      # pipefail: without it the step would take tee's status and a failed test would pass.
+      - name: Run bats
+        run: |
+          set -o pipefail
+          bats -r --print-output-on-failure tests | tee "$RUNNER_TEMP/bats.tap"
+
+      - name: No test skipped for want of a tool
+        run: bash .github/scripts/check-skips.sh < "$RUNNER_TEMP/bats.tap"
+
+  # The Python tests again, with the system tools they drive installed as the shared gates
+  # install them, and the skips the run reports read: here nothing may skip but what
+  # .github/scripts/check-skips.sh allows.
+  test-python-tools:
+    name: pytest with the tools the tests use
+    needs: already_tested
+    if: >-
+      needs.already_tested.outputs.skip != 'true' && github.event_name != 'schedule'
+    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
+    steps:
+      - name: Harden runner
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          # The uv python-gates.yml pins, so this job and the gates resolve alike.
+          version: "0.13.1"
+          enable-cache: true
+          prune-cache: true
+
+      # What the pytest tests drive, the gates' apt-packages and brew-packages above: from the
+      # one list, DEVELOPMENT_PREREQUISITES in src/utilifex/deps.py, which `make setup-check`
+      # checks; tests/lib/test_deps.py holds the two install steps to it.
+      - name: Install the tools the tests use (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bash git restic
+
+      - name: Install the tools the tests use (macOS)
+        if: runner.os == 'macOS'
+        run: brew install bash git restic
+
+      - name: Install the environment from the lock
+        run: uv sync --locked --extra dev
+
+      # pipefail: without it the step would take tee's status and a failed test would pass.
+      - name: Run the tests
+        run: |
+          set -o pipefail
+          uv run --no-sync pytest tests --no-cov -rsx | tee "$RUNNER_TEMP/pytest.log"
+
+      # The rule the bats job keeps: a test may skip only for "Linux only" off Linux, or for
+      # hosts without a tool this runner has. -x lists expected failures too, and the check
+      # refuses every one.
+      - name: No test skipped for want of a tool
+        run: bash .github/scripts/check-skips.sh < "$RUNNER_TEMP/pytest.log"
+
+  # The shell library on two more distributions. `lib/bash/` requires bash 4.3 for `local -n`.
+  test-bash-containers:
+    name: bats (${{ matrix.image }})
+    needs: already_tested
+    if: >-
+      needs.already_tested.outputs.skip != 'true' && github.event_name != 'schedule'
+      && (inputs.os || 'ubuntu-latest') == 'ubuntu-latest'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - alpine:3.20
+          - debian:stable-slim
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      # The tools the tests need beyond the lock are one list, DEVELOPMENT_PREREQUISITES in
+      # src/utilifex/deps.py, which `make setup-check` checks; a change here changes it too.
+      - name: Install dependencies (Alpine)
+        if: startsWith(matrix.image, 'alpine')
+        run: apk add --no-cache bash bats jq git coreutils findutils
+      - name: Install dependencies (Debian)
+        if: startsWith(matrix.image, 'debian')
+        # procps: bats needs ps or pkill to enforce BATS_TEST_TIMEOUT, and the slim image has neither.
+        run: apt-get update && apt-get install -y --no-install-recommends bats jq git ca-certificates procps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: bats tests/lib/*.bats
+
+  required:
+    name: required
+    # Runs whatever the jobs above did, and fails unless each succeeded or was skipped on purpose:
+    # a proven merge and the daily audit stand work down, a pull request may skip nothing.
+    if: always()
+    needs: [already_tested, gates, test-bash, test-python-tools, test-bash-containers]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
+          # `&&` and `||` return an operand and '' is falsy, so the non-empty value is the middle
+          # one: `cond && '' || 'list'` would give 'list' on a pull request too.
+          allowed-skips: >-
+            ${{ github.event_name != 'pull_request'
+            && 'gates, test-bash, test-python-tools, test-bash-containers' || '' }}

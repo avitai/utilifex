@@ -1,0 +1,43 @@
+name: macOS
+
+# macOS runners are scarce and slow, so no push or pull request runs on them. This workflow runs
+# the Python and bats tests on macOS nightly when main has moved, and on demand.
+on:
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  # The event is part of the group, so the 06:00 night never cancels a manual run in flight.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# actions: main-moved reads this workflow's runs. pull-requests, checks and statuses: ci.yml's
+# already_tested job asks for them, and a called job holds no more than its caller grants.
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+jobs:
+  main_moved:
+    name: Main moved since the last green night
+    runs-on: ubuntu-latest
+    outputs:
+      unchanged: ${{ steps.compare.outputs.unchanged }}
+    steps:
+      # Only a scheduled run compares; a manual run, a failed lookup or a first night always runs.
+      - id: compare
+        uses: avitai/substrax/.github/actions/main-moved@e54bbbcdbff21c122ccad19f1cf0d0bde8396f77 # v0.1.43
+        with:
+          workflow: macos.yml
+
+  tests:
+    name: Tests on macOS
+    needs: main_moved
+    if: needs.main_moved.outputs.unchanged != 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      os: macos-15

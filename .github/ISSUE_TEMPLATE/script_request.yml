@@ -1,0 +1,71 @@
+name: Script request
+description: Propose a new script or utility for one of the categories.
+title: "[script] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to propose a new script.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - automation
+        - backup
+        - database
+        - development
+        - docker
+        - file-transfer
+        - git
+        - monitoring
+        - networking
+        - performance
+        - security
+        - system
+        - text-processing
+    validations:
+      required: true
+
+  - type: input
+    id: name
+    attributes:
+      label: Proposed script name
+      description: kebab-case, no extension. E.g. `nuke-merged-branches`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem this solves
+      description: What pain point does this address? Is it solved by an existing tool already? If so, why a wrapper?
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed scope
+      description: Inputs, outputs, side effects. Bullet points are fine.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Implementation language
+      options:
+        - bash
+        - Python
+        - either is fine
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Tools or scripts that already do something similar. Explain why this one is still worth shipping.

@@ -1,0 +1,76 @@
+name: changelog-required
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog-required:
+    name: CHANGELOG.md updated for code changes
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@f808768d1510423e83855289c910610ca9b43176 # v2.17.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: detect code changes vs base
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -Eeuo pipefail
+          mapfile -d '' -t CHANGED < <(
+            git diff --name-only -z "$BASE_SHA"..."$HEAD_SHA"
+          )
+          code_changed=0
+          changelog_changed=0
+          for f in "${CHANGED[@]}"; do
+            case "$f" in
+              scripts/*|lib/*|bin/*|src/utilifex/*)
+                code_changed=1
+                ;;
+              CHANGELOG.md)
+                changelog_changed=1
+                ;;
+            esac
+          done
+          {
+            echo "code_changed=$code_changed"
+            echo "changelog_changed=$changelog_changed"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: enforce CHANGELOG.md update
+        if: steps.diff.outputs.code_changed == '1' && steps.diff.outputs.changelog_changed == '0'
+        run: |
+          msg="This PR modifies code under scripts/, lib/, bin/, or"
+          msg="$msg src/utilifex/ but does not update CHANGELOG.md. Add"
+          msg="$msg an entry under '## [Unreleased]' describing the"
+          msg="$msg change. Apply the 'skip-changelog' label to bypass"
+          msg="$msg for purely internal refactors with no user-visible"
+          msg="$msg effect."
+          echo "::error title=CHANGELOG.md missing::$msg"
+          exit 1
+
+      - name: report success
+        env:
+          CODE_CHANGED: ${{ steps.diff.outputs.code_changed }}
+          CHANGELOG_CHANGED: ${{ steps.diff.outputs.changelog_changed }}
+        if: steps.diff.outputs.code_changed == '0' || steps.diff.outputs.changelog_changed == '1'
+        run: |
+          if [ "$CODE_CHANGED" = "0" ]; then
+            echo "No code changes: CHANGELOG.md not required."
+          else
+            echo "Code changed and CHANGELOG.md was updated. Looks good."
+          fi
