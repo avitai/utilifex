@@ -15,3 +15,10 @@ coverage.xml
 dist/
 # `mkdocs build`.
 site/
+# Local notes and editor configuration, which stay out of the repository.
+/memory-bank
+memory-bank/
+.claude/
+.cursor/
+CLAUDE.md
+AGENTS.md
